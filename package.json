@@ -21,12 +21,15 @@
   },
   "homepage": "https://github.com/sreynolds42/startupApplication#readme",
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "bootstrap": "^5.3.8",
     "mongodb": "^7.9.0",
     "react": "^19.3.0",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^19.3.0",
-    "react-router-dom": "^7.18.4"
+    "react-router-dom": "^7.18.4",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "vite": "^8.3.4"
