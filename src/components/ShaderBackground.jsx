@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 const VERTEX_SHADER = `
   attribute vec2 a_position;
@@ -76,7 +76,7 @@ const PRESETS = {
     colorB: [0.05, 0.72, 0.78],
     intensity: 0,
   },
-  
+
   ignite: {
     colorA: [0.863, 0.078, 0.235],
     colorB: [1.000, 0.647, 0.000],
@@ -109,6 +109,20 @@ const PRESETS = {
   */
 };
 
+function getPresetForRoute(pathname, ability) {
+  if (pathname === '/play') {
+    return ability === 'ignite' ? PRESETS.ignite : PRESETS.echo;
+  }
+  if (pathname === '/stats') return PRESETS.stats;
+  if (pathname === '/help') return PRESETS.help;
+  return PRESETS.home;
+}
+
+function toRgbCss(rgb) {
+  const [r = 0, g = 0, b = 0] = rgb || [0, 0, 0];
+  return `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+}
+
 function compileShader(gl, type, source) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, source);
@@ -129,26 +143,25 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
   const canvasRef = useRef(null);
   const abilityRef = useRef(activeAbility || 'echo');
   const fastEaseRef = useRef(false);
+  const useFallbackRef = useRef(false);
+  const [useCssFallback, setUseCssFallback] = useState(false);
+  const [cssPreset, setCssPreset] = useState(() =>
+    getPresetForRoute(pathname, activeAbility || 'echo')
+  );
 
   // Store current target state in a ref so the animation loop reads latest values
   // without tearing down and recreating WebGL every time state changes.
-  const targetRef = useRef(
-    pathname === '/play'
-      ? (abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo)
-      : pathname === '/stats'
-        ? PRESETS.stats
-        : pathname === '/help'
-          ? PRESETS.help
-          : PRESETS.home
-  );
+  const targetRef = useRef(getPresetForRoute(pathname, abilityRef.current));
 
   // Listen for ability toggles dispatched from Play
   useEffect(() => {
     const handleAbilityChange = (e) => {
       abilityRef.current = e.detail;
       if (window.location.pathname === '/play') {
-        targetRef.current = abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo;
+        const nextPreset = abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo;
+        targetRef.current = nextPreset;
         fastEaseRef.current = true;
+        setCssPreset(nextPreset);
       }
     };
 
@@ -159,15 +172,9 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
   // Update preset on route changes using the latest ability
   useEffect(() => {
     fastEaseRef.current = false;
-    if (pathname === '/play') {
-      targetRef.current = abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo;
-    } else if (pathname === '/stats') {
-      targetRef.current = PRESETS.stats;
-    } else if (pathname === '/help') {
-      targetRef.current = PRESETS.help;
-    } else {
-      targetRef.current = PRESETS.home;
-    }
+    const nextPreset = getPresetForRoute(pathname, abilityRef.current);
+    targetRef.current = nextPreset;
+    setCssPreset(nextPreset);
   }, [pathname]);
 
   useEffect(() => {
@@ -177,7 +184,7 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     const gl = canvas.getContext('webgl', {
       alpha: false,
       antialias: false,
-      powerPreference: 'low-power',
+      powerPreference: 'default',
     });
 
     if (!gl) {
@@ -190,11 +197,13 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     const handleContextLost = (e) => {
       e.preventDefault();
       isContextLost = true;
+      useFallbackRef.current = true;
+      setUseCssFallback(true);
       console.warn('WebGL context lost on ShaderBackground canvas');
     };
     const handleContextRestored = () => {
       isContextLost = false;
-      handleResize();
+      applyResize();
     };
     canvas.addEventListener('webglcontextlost', handleContextLost);
     canvas.addEventListener('webglcontextrestored', handleContextRestored);
@@ -275,24 +284,42 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     let rafId;
     const startTime = performance.now();
     let lastRenderedTime = startTime;
+    let slowFrameStreak = 0;
     let isPaused = document.hidden;
-    const minFrameMs = isMobile ? 50 : 0;
+    const minFrameMs = isMobile ? 66 : 0;
 
     const handleVisibilityChange = () => {
       isPaused = document.hidden;
       if (!isPaused) {
         lastRenderedTime = performance.now();
+        slowFrameStreak = 0;
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const render = (now) => {
+      if (useFallbackRef.current) return;
       rafId = requestAnimationFrame(render);
       if (isPaused || isContextLost) return;
-      if (minFrameMs > 0 && now - lastRenderedTime < minFrameMs) return;
 
-      const deltaSeconds = Math.min((now - lastRenderedTime) / 1000, 0.1);
+      const rawGapMs = now - lastRenderedTime;
+      if (minFrameMs > 0 && rawGapMs < minFrameMs) return;
+
+      // On mobile, if frame intervals stay sluggish (>120ms) for 5 rendered frames in a row,
+      // hand off to the lightweight CSS fallback so the tab stops degrading.
+      if (isMobile && rawGapMs > 120) {
+        slowFrameStreak += 1;
+        if (slowFrameStreak >= 5) {
+          useFallbackRef.current = true;
+          setUseCssFallback(true);
+          return;
+        }
+      } else {
+        slowFrameStreak = 0;
+      }
+
+      const deltaSeconds = Math.min(rawGapMs / 1000, 0.1);
       lastRenderedTime = now;
       // Wrap in multiples of 2*PI so trig math doesn't lose mediump precision over long sessions
       const elapsedSeconds = ((now - startTime) / 1000) % 628.3185;
@@ -345,18 +372,40 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     };
   }, []);
 
+  const fallbackColorA = toRgbCss(cssPreset?.colorA);
+  const fallbackColorB = toRgbCss(cssPreset?.colorB);
+
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        zIndex: 0,
-        pointerEvents: 'none',
-      }}
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        style={{
+          display: useCssFallback ? 'none' : 'block',
+          position: 'fixed',
+          inset: 0,
+          width: '100vw',
+          height: '100vh',
+          zIndex: 0,
+          pointerEvents: 'none',
+        }}
+      />
+      {useCssFallback && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            width: '100vw',
+            height: '100vh',
+            zIndex: 0,
+            pointerEvents: 'none',
+            backgroundColor: '#0d0d14',
+            backgroundImage: `radial-gradient(circle at 25% 25%, ${fallbackColorA} 0%, transparent 58%), radial-gradient(circle at 78% 72%, ${fallbackColorB} 0%, transparent 62%), linear-gradient(180deg, rgba(13, 13, 20, 0.45), rgba(13, 13, 20, 0.85))`,
+            transition: 'background-color 0.25s ease, background-image 0.25s ease',
+          }}
+        />
+      )}
+    </>
   );
 }
