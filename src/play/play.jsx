@@ -5,6 +5,19 @@ import { executeMove } from './gameLogic';
 const STORAGE_KEY = 'echoIgnitionGameState';
 const LEVELS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2'];
 
+const BOMB_STATES = [
+  '/bomb_state_01.png',
+  '/bomb_state_02.png',
+  '/bomb_state_03.png',
+  '/bomb_state_04.png',
+  '/bomb_state_05.png',
+  '/bomb_state_06.png',
+  '/bomb_state_07.png',
+  '/bomb_state_08.png',
+  '/bomb_state_09.png',
+  '/bomb_state_10.png',
+];
+
 const baseStats = {
   pawn:   { hp: 5, maxHp: 5, attack: 3 },
   knight: { hp: 15, maxHp: 15, attack: 15 },
@@ -275,9 +288,7 @@ export function Play() {
     savedState?.zoneIntervalSec || null
   );
   const [zoneTarget, setZoneTarget] = useState(null);
-  const [zoneProgress, setZoneProgress] = useState(0); // 0 = full fuse, 1 = about to collapse
-  const [zoneBurstPos, setZoneBurstPos] = useState(null);
-  const [flameLargeTick, setFlameLargeTick] = useState(true);
+  const [zoneProgress, setZoneProgress] = useState(0);
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
 
   const boardRef = useRef(board);
@@ -552,12 +563,11 @@ export function Play() {
     }
   }, [currentLevel, puzzleData, username, pushAndBroadcast]);
 
-  // WarioWare bomb + Fortnite zone collapse synced to `zoneIntervalSec`
+  // Steps 1-6 + 10-state bomb overlay progression synced to `zoneIntervalSec`
   useEffect(() => {
     if (!zoneIntervalSec || zoneIntervalSec <= 0) {
       setZoneTarget(null);
       setZoneProgress(0);
-      setZoneBurstPos(null);
       return;
     }
 
@@ -569,19 +579,10 @@ export function Play() {
 
     const durationMs = zoneIntervalSec * 1000;
     let cycleStart = Date.now();
-    let lastFlameToggle = Date.now();
 
     const intervalId = setInterval(() => {
       const now = Date.now();
-
-      if (now - lastFlameToggle >= 120) {
-        lastFlameToggle = now;
-        setFlameLargeTick(prev => !prev);
-      }
-
       const elapsed = now - cycleStart;
-      const ratio = Math.min(1, elapsed / durationMs);
-      setZoneProgress(ratio);
 
       if (elapsed >= durationMs) {
         cycleStart = now;
@@ -605,11 +606,6 @@ export function Play() {
         const nextBoard = prevBoard.map(r => r.map(c => (c ? { ...c } : null)));
         nextBoard[row][col] = createHoleCell();
 
-        setZoneBurstPos({ row, col });
-        setTimeout(() => {
-          setZoneBurstPos(curr => (curr?.row === row && curr?.col === col ? null : curr));
-        }, 450);
-
         const sq = getSquareNotation(row, col);
         if (killedPiece) {
           triggerExplosions([{ row, col }]);
@@ -630,6 +626,8 @@ export function Play() {
         setBoard(nextBoard);
         setZoneTarget(pickNextZoneSquare(nextBoard));
         evaluateKingOutcome(prevBoard, nextBoard);
+      } else {
+        setZoneProgress(Math.min(0.9999, elapsed / durationMs));
       }
     }, 50);
 
@@ -806,19 +804,10 @@ export function Play() {
   };
 
   const visibilityGrid = fogOfWarEnabled ? computeWhiteVisibility(board) : null;
-  const remainingSec = zoneIntervalSec ? Math.max(0, zoneIntervalSec * (1 - zoneProgress)) : 0;
-  const remainingFusePercent = Math.max(0, Math.min(100, (1 - zoneProgress) * 100));
-
-  let countdownImageSrc = null;
-  if (zoneIntervalSec && zoneIntervalSec > 0 && remainingSec <= 3 && remainingSec > 0) {
-    if (remainingSec > 2) {
-      countdownImageSrc = '/number_3_white.png';
-    } else if (remainingSec > 1) {
-      countdownImageSrc = '/number_2_yellow.png';
-    } else {
-      countdownImageSrc = '/number_1_red.png';
-    }
-  }
+  const bombStateIndex = Math.min(
+    BOMB_STATES.length - 1,
+    Math.max(0, Math.floor(zoneProgress * BOMB_STATES.length))
+  );
 
   return (
     <main className="main-content play-layout">
@@ -830,90 +819,6 @@ export function Play() {
             Player: <span className="highlight me-3">{username}</span>
             Turn: <span className="highlight">{turn.toUpperCase()}</span>
           </div>
-
-          {zoneIntervalSec && zoneIntervalSec > 0 && (
-            <div
-              className="w-100 my-1 px-2 py-1 d-flex align-items-center justify-content-between"
-              style={{
-                maxWidth: '400px',
-                backgroundColor: '#111118',
-                border: '2px solid #c0c0c0',
-                position: 'relative',
-                minHeight: '42px',
-              }}
-            >
-              <div
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  maxWidth: '320px',
-                  height: '32px',
-                  overflow: 'hidden',
-                }}
-              >
-                <img
-                  src="/bomb_full_fuse.png"
-                  alt="WarioWare zone bomb"
-                  style={{
-                    height: '100%',
-                    width: 'auto',
-                    display: 'block',
-                    imageRendering: 'pixelated',
-                  }}
-                />
-                {/* Draining fuse bar aligned along the fuse section to the right of the bomb */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '4px',
-                    left: '34px',
-                    right: '8px',
-                    height: '14px',
-                    overflow: 'hidden',
-                    pointerEvents: 'none',
-                  }}
-                >
-                  <div
-                    style={{
-                      position: 'relative',
-                      width: `${remainingFusePercent}%`,
-                      height: '100%',
-                      backgroundImage: 'url(/fuse.png)',
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'left center',
-                      imageRendering: 'pixelated',
-                    }}
-                  >
-                    <img
-                      src={flameLargeTick ? '/flame_large.png' : '/flame_small.png'}
-                      alt="fuse spark"
-                      style={{
-                        position: 'absolute',
-                        right: '-8px',
-                        top: '-4px',
-                        width: '18px',
-                        height: '18px',
-                        imageRendering: 'pixelated',
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {countdownImageSrc && (
-                <img
-                  src={countdownImageSrc}
-                  alt="zone countdown"
-                  style={{
-                    height: '28px',
-                    width: 'auto',
-                    marginLeft: '8px',
-                    imageRendering: 'pixelated',
-                  }}
-                />
-              )}
-            </div>
-          )}
 
           {error && <div className="alert alert-danger py-1 px-2 my-2 small">{error}</div>}
 
@@ -1011,20 +916,20 @@ export function Play() {
                 })
               )}
 
-              {/* Zone Collapse Burst Overlay */}
-              {zoneBurstPos && (
+              {/* 10-State Bomb Overlay along the bottom of the board */}
+              {zoneIntervalSec && zoneIntervalSec > 0 && (
                 <img
-                  src="/explosion.png"
-                  alt="zone collapse burst"
+                  src={BOMB_STATES[bombStateIndex]}
+                  alt={`bomb state ${bombStateIndex + 1}`}
                   style={{
                     position: 'absolute',
-                    top: `${(zoneBurstPos.row / 8) * 100}%`,
-                    left: `${(zoneBurstPos.col / 8) * 100}%`,
-                    width: '12.5%',
-                    height: '12.5%',
+                    bottom: '4px',
+                    left: '4px',
+                    maxWidth: 'calc(100% - 8px)',
+                    height: '28px',
+                    width: 'auto',
                     pointerEvents: 'none',
-                    zIndex: 11,
-                    objectFit: 'contain',
+                    zIndex: 12,
                     imageRendering: 'pixelated',
                   }}
                 />
