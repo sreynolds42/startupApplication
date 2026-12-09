@@ -322,12 +322,11 @@ export function ZoneBombOverlay({
 
   if (!zoneIntervalSec || zoneIntervalSec <= 0) return null;
 
-  const curvedProgress = zoneIntervalSec >= 5 ? Math.pow(zoneProgress, 1.6) : zoneProgress;
-  const rawIndex = Math.min(
+  const stepIndex = Math.min(
     BOMB_STATES.length - 1,
-    Math.max(0, Math.floor(curvedProgress * BOMB_STATES.length))
+    Math.max(0, Math.floor(zoneProgress * BOMB_STATES.length))
   );
-  const bombStateIndex = BOMB_STATES.length - 1 - rawIndex;
+  const bombStateIndex = BOMB_STATES.length - 1 - stepIndex;
 
   return (
     <img
