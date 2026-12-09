@@ -488,7 +488,7 @@ export function Play() {
       <div className="play-stage-wrap">
         <div className="play-spacer" aria-hidden="true" />
 
-        <div className="d-flex flex-column align-items-center w-100" style={{ maxWidth: '420px' }}>
+        <div className="play-middle-col d-flex flex-column align-items-center">
           <div className="game-status">
             Player: <span className="highlight me-3">{username}</span>
             Turn: <span className="highlight">{turn.toUpperCase()}</span>
@@ -625,33 +625,21 @@ export function Play() {
 
           <button
             type="button"
-            className="btn btn-sm btn-outline-warning text-white w-100 mb-2"
+            className="btn btn-sm win95-btn w-100 mb-2"
             onClick={fetchDailyPuzzle}
             disabled={loading}
           >
             {loading ? 'Loading...' : 'Daily Puzzle'}
           </button>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '6px',
-              maxHeight: '150px',
-              overflowY: 'auto',
-              padding: '6px',
-              backgroundColor: '#000000',
-              border: '2px inset #ffffff',
-            }}
-          >
+          <div className="stage-grid">
             {LEVELS.map((lvl) => {
               const isActive = !puzzleData && currentLevel === lvl;
               return (
                 <button
                   key={lvl}
                   type="button"
-                  className={`btn btn-sm fw-bold ${isActive ? 'btn-warning text-dark' : 'btn-secondary'}`}
-                  style={{ fontSize: '0.6rem', padding: '6px 2px', borderRadius: 0 }}
+                  className={`btn btn-sm win95-btn ${isActive ? 'is-active' : ''}`}
                   onClick={() => loadLevel(lvl)}
                   disabled={loading}
                 >
