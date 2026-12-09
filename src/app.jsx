@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Login } from './login/login';
 import { Play } from './play/play';
 import { Stats } from './stats/stats';
 import { Help } from './help/help';
+import { ShaderBackground } from './components/ShaderBackground';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './app.css';
 
@@ -26,10 +27,19 @@ function NavContent() {
   );
 }
 
-export default function App() {
+function AppShell() {
+  const location = useLocation();
+  const [activeAbility, setActiveAbility] = useState('echo');
+  const isPlay = location.pathname === '/play';
+
   return (
-    <BrowserRouter>
-      <div className="body text-light">
+    <>
+      <ShaderBackground
+        pathname={location.pathname}
+        activeAbility={isPlay ? activeAbility : null}
+      />
+
+      <div className="body text-light" style={{ position: 'relative', zIndex: 1, backgroundColor: 'transparent' }}>
         <header className="top-banner">
           <h1>
             <span className="title-echo">ECHO</span> <span className="title-ignition">IGNITION</span>
@@ -38,7 +48,10 @@ export default function App() {
 
         <Routes>
           <Route path='/' element={<Login />} exact />
-          <Route path='/play' element={<Play />} />
+          <Route
+            path='/play'
+            element={<Play activeAbility={activeAbility} setActiveAbility={setActiveAbility} />}
+          />
           <Route path='/stats' element={<Stats />} />
           <Route path='/help' element={<Help />} />
           <Route path='*' element={<NotFound />} />
@@ -50,6 +63,14 @@ export default function App() {
 
         <NavContent />
       </div>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppShell />
     </BrowserRouter>
   );
 }

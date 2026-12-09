@@ -102,6 +102,13 @@ export function Play() {
   const [selectedSquare, setSelectedSquare] = useState(null);
   const [turn, setTurn] = useState('white');
   const [activeAbility, setActiveAbility] = useState('echo');
+
+  
+  useEffect(() => {
+  window.dispatchEvent(
+    new CustomEvent('abilityChange', { detail: activeAbility })
+  );
+}, [activeAbility]);
   
   // State to track active explosions: array of { id, row, col }
   const [explosions, setExplosions] = useState([]);

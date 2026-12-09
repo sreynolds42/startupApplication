@@ -10,8 +10,9 @@
 
 body {
   font-family: 'Press Start 2P', monospace, cursive;
-  background-image: url('/windows7.jpg');
+  /*background-image: url('/windows7.jpg');*/
   background-size: cover;
+  background-color: #0b0b10;
   background-position: center;
   background-repeat: no-repeat;
   background-attachment: fixed;

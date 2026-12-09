@@ -69,22 +69,44 @@ const FRAGMENT_SHADER = `
 `;
 
 // Preset palettes (RGB values normalized from 0 to 1)
+
 const PRESETS = {
-  default: {
-    colorA: [0.16, 0.07, 0.34], // deep retro violet
-    colorB: [0.06, 0.36, 0.42], // dark teal
-    intensity: 0.45,
-  },
   echo: {
-    colorA: [0.02, 0.28, 0.68], // electric cobalt
-    colorB: [0.05, 0.72, 0.78], // bright cyan
-    intensity: 0.95,
+    colorA: [0.02, 0.28, 0.68],
+    colorB: [0.05, 0.72, 0.78],
+    intensity: 0.8,
   },
+  
   ignite: {
-    colorA: [0.55, 0.05, 0.08], // crimson
-    colorB: [0.95, 0.36, 0.05], // blazing orange
-    intensity: 1.15,
+    colorA: [0.863, 0.078, 0.235],
+    colorB: [1.000, 0.647, 0.000],
+    intensity: 0.8,
   },
+
+  home: {
+    colorA: [0.00, 0.00, 0.00],
+    colorB: [1, 1, 1],
+    intensity: 0.8,
+    // was going to be 0.55, but it would spaz when switching after a bit, so sticking with 0.8 for all
+  },
+  stats: {
+    colorA: [0.06, 0.56, 0.24], // emerald green
+    colorB: [0.68, 0.82, 0.08], // electric lime/chartreuse
+    intensity: 0.8,
+  },
+  help: {
+    colorA: [0.68, 0.24, 0.05], // burnt tangerine
+    colorB: [0.14, 0.65, 0.58], // bright seafoam
+    intensity: 0.8,
+  },
+
+  /*extra colors lol
+  [0.48, 0.10, 0.68], // vivid royal purple
+  [0.88, 0.16, 0.54], // hot neon magenta
+// Blazing red/magenta vs. fiery gold/amber (high contrast from cyan/blue)
+  colorA: [0.72, 0.06, 0.32],
+    colorB: [0.48, 0.10, 0.68],
+  */
 };
 
 function compileShader(gl, type, source) {
@@ -105,18 +127,48 @@ function lerp(a, b, alpha) {
 
 export function ShaderBackground({ pathname = '/', activeAbility = null }) {
   const canvasRef = useRef(null);
+  const abilityRef = useRef(activeAbility || 'echo');
+  const fastEaseRef = useRef(false);
 
   // Store current target state in a ref so the animation loop reads latest values
   // without tearing down and recreating WebGL every time state changes.
-  const targetRef = useRef(PRESETS.default);
+  const targetRef = useRef(
+    pathname === '/play'
+      ? (abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo)
+      : pathname === '/stats'
+        ? PRESETS.stats
+        : pathname === '/help'
+          ? PRESETS.help
+          : PRESETS.home
+  );
 
+  // Listen for ability toggles dispatched from Play
   useEffect(() => {
+    const handleAbilityChange = (e) => {
+      abilityRef.current = e.detail;
+      if (window.location.pathname === '/play') {
+        targetRef.current = abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo;
+        fastEaseRef.current = true;
+      }
+    };
+
+    window.addEventListener('abilityChange', handleAbilityChange);
+    return () => window.removeEventListener('abilityChange', handleAbilityChange);
+  }, []);
+
+  // Update preset on route changes using the latest ability
+  useEffect(() => {
+    fastEaseRef.current = false;
     if (pathname === '/play') {
-      targetRef.current = activeAbility === 'ignite' ? PRESETS.ignite : PRESETS.echo;
+      targetRef.current = abilityRef.current === 'ignite' ? PRESETS.ignite : PRESETS.echo;
+    } else if (pathname === '/stats') {
+      targetRef.current = PRESETS.stats;
+    } else if (pathname === '/help') {
+      targetRef.current = PRESETS.help;
     } else {
-      targetRef.current = PRESETS.default;
+      targetRef.current = PRESETS.home;
     }
-  }, [pathname, activeAbility]);
+  }, [pathname]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -206,16 +258,28 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
       lastFrameTime = now;
       const elapsedSeconds = (now - startTime) / 1000;
 
-      const target = targetRef.current;
+      const target = targetRef.current || PRESETS.home;
 
-      // Fast, smooth exponential easing (~10-14 speed feels snappy without harsh snapping)
-      const ease = 1 - Math.exp(-deltaSeconds * 12);
+      // Fast speed (18) for Echo/Ignite swaps, slower (0.5) for page transitions
+      // ok i changed it because it would spaz, so its just 18 for evertrhinf (for now)
+      // og line here const easeSpeed = fastEaseRef.current ? 18 : 0.5;
+      const easeSpeed = fastEaseRef.current ? 18 : 18;
+      const ease = 1 - Math.exp(-deltaSeconds * easeSpeed);
 
       for (let i = 0; i < 3; i++) {
         currentColorA[i] = lerp(currentColorA[i], target.colorA[i], ease);
         currentColorB[i] = lerp(currentColorB[i], target.colorB[i], ease);
       }
       currentIntensity = lerp(currentIntensity, target.intensity, ease);
+
+      if (
+        fastEaseRef.current &&
+        Math.abs(currentColorA[0] - target.colorA[0]) < 0.01 &&
+        Math.abs(currentColorA[1] - target.colorA[1]) < 0.01 &&
+        Math.abs(currentColorA[2] - target.colorA[2]) < 0.01
+      ) {
+        fastEaseRef.current = false;
+      }
 
       gl.uniform1f(timeLoc, elapsedSeconds);
       gl.uniform2f(resLoc, canvas.width, canvas.height);
