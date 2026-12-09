@@ -1,5 +1,7 @@
 const inBounds = (row, col) => row >= 0 && row < 8 && col >= 0 && col < 8;
 
+const isPassableTile = (cell) => cell === null || cell.type === 'hole';
+
 // Checks if a path is clear horizontally, vertically, or diagonally (for Rook, Bishop, Queen)
 export function isPathClear(board, start, end) {
   if (!inBounds(start.row, start.col) || !inBounds(end.row, end.col)) {
@@ -13,8 +15,8 @@ export function isPathClear(board, start, end) {
   let currCol = start.col + colStep;
 
   while (currRow !== end.row || currCol !== end.col) {
-    if (!inBounds(currRow, currCol) || board[currRow][currCol] !== null) {
-      return false; // Path is blocked by another piece or wall
+    if (!inBounds(currRow, currCol) || !isPassableTile(board[currRow][currCol])) {
+      return false; // Blocked by a piece or wall (holes do not block paths)
     }
     currRow += rowStep;
     currCol += colStep;
@@ -25,7 +27,9 @@ export function isPathClear(board, start, end) {
 
 // Validates piece-specific movement rules
 export function isValidPieceMove(board, start, end, piece) {
-  if (!board || !start || !end || !piece || piece.type === 'wall') return false;
+  if (!board || !start || !end || !piece || piece.type === 'wall' || piece.type === 'hole') {
+    return false;
+  }
   if (!inBounds(start.row, start.col) || !inBounds(end.row, end.col)) return false;
 
   const rowDiff = end.row - start.row;
@@ -44,8 +48,8 @@ export function isValidPieceMove(board, start, end, piece) {
       const direction = piece.color === 'white' ? -1 : 1;
       const startRow = piece.color === 'white' ? 6 : 1;
 
-      // Regular 1-step move forward
-      if (colDiff === 0 && rowDiff === direction && target === null) {
+      // Regular 1-step move forward (onto empty square or hole)
+      if (colDiff === 0 && rowDiff === direction && isPassableTile(target)) {
         return true;
       }
       // Initial 2-step move forward
@@ -53,8 +57,8 @@ export function isValidPieceMove(board, start, end, piece) {
         colDiff === 0 &&
         rowDiff === direction * 2 &&
         start.row === startRow &&
-        board[start.row + direction][start.col] === null &&
-        target === null
+        isPassableTile(board[start.row + direction][start.col]) &&
+        isPassableTile(target)
       ) {
         return true;
       }
@@ -64,6 +68,7 @@ export function isValidPieceMove(board, start, end, piece) {
         rowDiff === direction &&
         target !== null &&
         target.type !== 'wall' &&
+        target.type !== 'hole' &&
         target.color !== piece.color
       ) {
         return true;
