@@ -107,7 +107,7 @@ export function executeMove(board, start, end, activeAbility = null) {
         if (r === attackerPos.row && c === attackerPos.col) continue;
 
         const victim = newBoard[r][c];
-        if (victim && victim.color !== attacker.color) {
+        if (victim) {
           victim.hp -= splashDamage;
           if (victim.hp <= 0) {
             newBoard[r][c] = null;
