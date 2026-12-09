@@ -233,9 +233,13 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     let currentColorB = [...targetRef.current.colorB];
     let currentIntensity = targetRef.current.intensity;
 
+    const isMobile =
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
+
     const handleResize = () => {
-      // Cap DPR at 1.5 so high-res phones don't overheat or drain battery
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // Lower DPR cap on mobile so phone GPUs don't overheat or lag over time
+      const maxDpr = isMobile ? 1.0 : 1.5;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const width = Math.floor(window.innerWidth * dpr);
       const height = Math.floor(window.innerHeight * dpr);
 
@@ -252,11 +256,25 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     let rafId;
     const startTime = performance.now();
     let lastFrameTime = startTime;
+    let isPaused = document.hidden;
+
+    const handleVisibilityChange = () => {
+      isPaused = document.hidden;
+      if (!isPaused) {
+        lastFrameTime = performance.now();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const render = (now) => {
+      rafId = requestAnimationFrame(render);
+      if (isPaused) return;
+
       const deltaSeconds = Math.min((now - lastFrameTime) / 1000, 0.1);
       lastFrameTime = now;
-      const elapsedSeconds = (now - startTime) / 1000;
+      // Wrap in multiples of 2*PI so trig math doesn't lose mediump precision over long sessions
+      const elapsedSeconds = ((now - startTime) / 1000) % 628.3185;
 
       const target = targetRef.current || PRESETS.home;
 
@@ -288,8 +306,6 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
       gl.uniform1f(intensityLoc, currentIntensity);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-      rafId = requestAnimationFrame(render);
     };
 
     rafId = requestAnimationFrame(render);
@@ -297,6 +313,7 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       gl.deleteBuffer(positionBuffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertShader);
