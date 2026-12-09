@@ -79,6 +79,15 @@ const parseTextLevel = (textLayout) => {
           maxHp: 1,
           attack: 0,
         };
+        } else if (char === 'O' || char === 'o') {
+            newBoard[rowIndex][colIndex] = {
+              type: 'hole',
+              symbol: '',
+              color: 'hole',
+              hp: 1,
+              maxHp: 1,
+              attack: 0,
+            };
       } else if (pieceMap[char]) {
         const info = pieceMap[char];
         const stats = baseStats[info.type];
