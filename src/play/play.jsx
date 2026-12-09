@@ -925,8 +925,8 @@ export function Play() {
                   style={{
                     position: 'absolute',
                     bottom: '-15px',
-                    left: '4px',
-                    maxWidth: 'calc(100% - 8px)',
+                    left: '-14px',
+                    maxWidth: 'calc(110% - 8px)',
                     height: '31px',
                     width: 'auto',
                     pointerEvents: 'none',
