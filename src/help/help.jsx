@@ -21,7 +21,7 @@ export function Help() {
 
           <p style={{ fontSize: '0.6rem' }}>
             Select a piece and choose a destination square
-            to perform an action.
+            to perform an action. 
           </p>
 
         </div>

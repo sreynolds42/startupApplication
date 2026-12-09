@@ -1,10 +1,11 @@
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 // awesome and cool quotes
 const retroQuotes = [
   "Voted worst game of 2004!",
-  'Chess is for nerds, amirite????',
+  'I think the horse guy is cute',
   "So freakin' retro",
   "Welcome to my video              game",
   "What do you think of my drawing i spent a lot of time on it",
@@ -62,54 +63,165 @@ export function Login() {
 
   return (
     <main className="main-content">
-      <div className="header-auth mb-3">
-        {loggedInUser ? (
-          <div className="d-flex flex-column gap-2 align-items-center w-100" style={{ maxWidth: '320px' }}>
-            <p className="text-white small mb-0">Welcome back, <span className="highlight">{loggedInUser}</span>!</p>
-            <div className="d-flex gap-1 w-100">
-              <button type="button" onClick={() => navigate('/play')} className="btn btn-warning btn-sm fw-bold flex-grow-1">Play</button>
-              <button type="button" onClick={logoutUser} className="btn btn-secondary btn-sm fw-bold flex-grow-1">Logout</button>
-            </div>
-          </div>
-        ) : (
-          <div className="d-flex flex-column gap-1 justify-content-center align-items-center w-100" style={{ maxWidth: '320px' }}>
-            <input 
-              type="text" 
-              className="form-control form-control-sm bg-dark text-white border-secondary mb-1" 
-              placeholder="User / Email" 
-              value={usernameInput}
-              onChange={(e) => setUsernameInput(e.target.value)}
-            />
-            <input 
-              type="password" 
-              className="form-control form-control-sm bg-dark text-white border-secondary mb-1" 
-              placeholder="Password" 
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <div className="d-flex gap-1 w-100">
-              <button type="button" onClick={loginUser} className="btn btn-warning btn-sm fw-bold flex-grow-1">Login</button>
-              <button type="button" onClick={createUser} className="btn btn-secondary btn-sm fw-bold flex-grow-1">Create</button>
-            </div>
-          </div>
-        )}
 
-        {error && <div className="text-danger small mt-1">{error}</div>}
-        <p className="user-badge mt-1">
-          Status: <span className="badge text-bg-warning">{loggedInUser || 'Guest'}</span>
-        </p>
-      </div>
-      <div className="card hero-card">
-        <img src="echoignitionLogoPlaceholder.png" alt="Echo Ignition Logo - Flamethrower Horse" className="app-logo" />
-        <h2 className="text-black h5">Triumph over your enemies</h2>
-        <p className="text-black small mb-2">Welcome to echo ignition, the RPG chess game !</p>
-        
-        {/* Rotating retro blurb */}
-        <div style={{ border: '1px dashed #00ff00', background: '#000000', padding: '8px', marginTop: '10px' }}>
-          <p className="small mb-0" style={{ color: '#00ff00', fontSize: '0.6rem', whiteSpace: 'pre' }}>
-           {randomQuote}
-          </p>
+      {/* Authentication Window */}
+      <section className="win95-window">
+
+        <div className="window-titlebar">
+          <span>USER AUTHENTICATION</span>
+          <span className="window-controls">_ □ X</span>
         </div>
-      </div>
+
+        <div className="window-content">
+
+          {loggedInUser ? (
+            <div className="d-flex flex-column gap-2 align-items-center w-100">
+
+              <p className="small mb-1">
+                Welcome back,
+                <strong className="highlight"> {loggedInUser}</strong>!
+              </p>
+
+              <div className="d-flex gap-2 w-100">
+                <button
+                  type="button"
+                  onClick={() => navigate('/play')}
+                  className="btn btn-sm fw-bold flex-grow-1"
+                >
+                  Play
+                </button>
+
+                <button
+                  type="button"
+                  onClick={logoutUser}
+                  className="btn btn-sm fw-bold flex-grow-1"
+                >
+                  Logout
+                </button>
+              </div>
+
+            </div>
+          ) : (
+            <div className="d-flex flex-column gap-2 w-100">
+
+              <label htmlFor="login-username" style={{ fontSize: '0.55rem' }}>
+                Username / Email
+              </label>
+
+              <input
+                id="login-username"
+                type="text"
+                className="form-control form-control-sm"
+                placeholder="User / Email"
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+              />
+
+              <label htmlFor="login-password" style={{ fontSize: '0.55rem' }}>
+                Password
+              </label>
+
+              <input
+                id="login-password"
+                type="password"
+                className="form-control form-control-sm"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+
+              <div className="d-flex gap-2 w-100 mt-1">
+                <button
+                  type="button"
+                  onClick={loginUser}
+                  className="btn btn-sm fw-bold flex-grow-1"
+                >
+                  Login
+                </button>
+
+                <button
+                  type="button"
+                  onClick={createUser}
+                  className="btn btn-sm fw-bold flex-grow-1"
+                >
+                  Create
+                </button>
+              </div>
+
+            </div>
+          )}
+
+          {error && (
+            <div className="alert alert-danger small mt-2 mb-0">
+              {error}
+            </div>
+          )}
+
+          <hr />
+
+          <p className="small mb-0">
+            Status:{' '}
+            <strong className="highlight">
+              {loggedInUser || 'Guest'}
+            </strong>
+          </p>
+
+        </div>
+      </section>
+
+      {/* Main Game Window */}
+      <section className="win95-window hero-card">
+
+        <div className="window-titlebar">
+          <span>ECHO IGNITION</span>
+          <span className="window-controls">_ □ X</span>
+        </div>
+
+        <div className="window-content">
+
+          <img
+            src="echoignitionLogoPlaceholder.png"
+            alt="Echo Ignition Logo - Flamethrower Horse"
+            className="app-logo"
+          />
+
+          <h2 className="h5">
+            Triumph over your enemies
+          </h2>
+
+          <p className="small mb-2">
+            Welcome to echo ignition, the RPG chess game!
+          </p>
+
+          {/* Rotating retro blurb */}
+          <div
+            style={{
+              background: '#c0c0c0',
+              color: '#000000',
+              padding: '10px',
+              marginTop: '10px',
+              borderTop: '2px solid #808080',
+              borderLeft: '2px solid #808080',
+              borderRight: '2px solid #ffffff',
+              borderBottom: '2px solid #ffffff',
+            }}
+          >
+            <p
+              className="small mb-0"
+              style={{
+                color: '#000080',
+                fontSize: '0.6rem',
+                whiteSpace: 'pre-wrap',
+                lineHeight: '1.8'
+              }}
+            >
+              {randomQuote}
+            </p>
+          </div>
+
+        </div>
+      </section>
+
     </main>
   );
 }

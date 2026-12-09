@@ -694,3 +694,107 @@ select:focus,
     grid-template-columns: 1fr;
   }
 }
+
+
+.win95-window .window-content .btn {
+  background-color: #c0c0c0 !important;
+  color: #000000 !important;
+
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-family: 'Press Start 2P', monospace !important;
+}
+
+.win95-window .window-content .btn:active {
+  border-top: 2px solid #404040 !important;
+  border-left: 2px solid #404040 !important;
+  border-right: 2px solid #ffffff !important;
+  border-bottom: 2px solid #ffffff !important;
+}
+
+
+/* ========================================
+   COMPACT LOGIN LAYOUT
+======================================== */
+
+/* Reduce spacing between windows */
+.main-content {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+/* Compact Windows 95 windows */
+.win95-window {
+  padding: 4px;
+  margin-bottom: 0.5rem;
+}
+
+/* Shorter title bars */
+.win95-window .window-titlebar {
+  padding: 4px 7px;
+  margin-bottom: 4px;
+  font-size: 0.6rem;
+}
+
+/* Less padding inside windows */
+.win95-window .window-content {
+  padding: 8px;
+}
+
+/* Specifically compact the authentication window */
+.win95-window .window-content input {
+  padding: 4px 7px;
+  min-height: 30px;
+  font-size: 0.75rem;
+}
+
+/* Tighten login form spacing */
+.win95-window .window-content .d-flex {
+  gap: 5px !important;
+}
+
+/* Smaller login buttons */
+.win95-window .window-content .btn {
+  padding: 5px 4px;
+  font-size: 0.6rem;
+}
+
+/* Reduce spacing around login labels */
+.win95-window .window-content label {
+  margin-bottom: -4px;
+  font-size: 0.5rem !important;
+}
+
+/* Compact status section */
+.win95-window .window-content hr {
+  margin: 7px 0;
+}
+
+/* Compact hero window */
+.hero-card .app-logo {
+  max-width: 180px;
+  margin-bottom: 0.4rem;
+}
+
+.hero-card .window-content h2 {
+  margin-bottom: 0.3rem;
+}
+
+.hero-card .window-content p {
+  margin-bottom: 0.3rem;
+}
+
+.hero-card .window-content > div:last-child {
+  margin-top: 5px !important;
+  padding: 6px !important;
+}
+
+/* Smaller welcome message */
+.win95-window .window-content > .small {
+  margin-bottom: 2px;
+}
