@@ -3,7 +3,7 @@ O O . k . . O O
 O . . p . . O O
 O . O c O . . O
 O . . . . . O O
-O . . C . . . O
+O . . C K . . O
 O . R Q . . . O
-O O O . K O O O
+O O O . . O O O
 z 0.5 f

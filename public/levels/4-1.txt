@@ -2,8 +2,8 @@ O O O O O O O O
 O . . k . . . O
 O . O . O . . O
 . . . p c . . .
-. . O . . O . .
+. . O K . O . .
 . . . C C . . .
 O . R N . . . O
-O O O . K O O O
+O O O . . O O O
 z 1

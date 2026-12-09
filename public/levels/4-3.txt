@@ -2,8 +2,8 @@ O O O O O O O O
 O O O O O O O O
 O O O . k . O O
 O O O c p . O O
-O O O C C . O O
+O O O C K . O O
 O O O R Q . O O
-O O O . K . O O
+O O O . . . O O
 O O O O O O O O
 z 0.25 f
