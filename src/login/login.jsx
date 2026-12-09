@@ -4,13 +4,13 @@ import { useNavigate } from 'react-router-dom';
 
 // awesome and cool quotes
 const retroQuotes = [
-  "Voted worst game of 2004!",
+  //"Voted worst game of 2004!",
   'I think the horse guy is cute',
-  "So freakin' retro",
-  "Welcome to my video              game",
-  "What do you think of my drawing i spent a lot of time on it",
+  //"So freakin' retro",
+  "Welcome to my                      game",
+  //"What do you think of my drawing i spent a lot of time on it",
   "I think it has a trojan",
-  "So tuff",
+  //"So tuff",
   "in loving memory"
 ];
 
