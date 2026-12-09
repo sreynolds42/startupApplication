@@ -19,13 +19,6 @@ export function Help() {
             Welcome to Echo Ignition!
           </h3>
 
-          <p style={{ fontSize: '0.6rem', lineHeight: '1.8' }}>
-            A chess-inspired combat game where every piece
-            has health, attack power, and special abilities.
-          </p>
-
-          <hr />
-
           <p style={{ fontSize: '0.6rem' }}>
             Select a piece and choose a destination square
             to perform an action.
@@ -46,8 +39,7 @@ export function Help() {
 
           <p style={{ fontSize: '0.6rem', lineHeight: '1.8' }}>
             Pieces do not immediately capture one another.
-            Instead, they reduce their opponent's HP based
-            on their attack stat.
+            Instead, they must battle, and the winner takes the spot.
           </p>
 
         </div>
@@ -68,11 +60,7 @@ export function Help() {
           </h4>
 
           <p style={{ fontSize: '0.6rem', lineHeight: '1.8' }}>
-            A piece that echoes can move through other pieces,
-            regardless of their type or color.
-
-            An echoed piece always returns to its original
-            position at the end of the turn.
+            A piece that echoes moves through all other pieces but will return to its original space, allowing it to attack at range.
           </p>
 
         </div>
@@ -93,11 +81,7 @@ export function Help() {
           </h4>
 
           <p style={{ fontSize: '0.6rem', lineHeight: '1.8' }}>
-            A piece that ignites damages its destination
-            square and surrounding pieces in a 3x3 area.
-
-            Area damage affects both friendly and enemy
-            pieces, so use this ability with caution!
+            A piece that ignites deals its damage in a 3x3 area to all pieces, friendly or hostile.
           </p>
 
         </div>
