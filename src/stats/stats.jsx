@@ -1,84 +1,154 @@
+
 import React, { useState, useEffect } from 'react';
 
 export function Stats() {
   const [username, setUsername] = useState('Guest');
+
   const [userStats, setUserStats] = useState({
     wins: 0,
     losses: 0,
     totalDamage: 0,
     piecesDestroyed: 0,
-    pieceKills: { Pawn: 0, Knight: 0, Bishop: 0, Rook: 0, Queen: 0 }
+    pieceKills: {
+      Pawn: 0,
+      Knight: 0,
+      Bishop: 0,
+      Rook: 0,
+      Queen: 0
+    }
   });
 
-  // this gets the user
   useEffect(() => {
     const savedUser = localStorage.getItem('userName') || 'Guest';
     setUsername(savedUser);
-// if they arent a guest it pulls their stored stats
+
     if (savedUser !== 'Guest') {
       fetch('/api/stats')
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data) setUserStats(data);
+          if (data) {
+            setUserStats(prev => ({ ...prev, ...data }));
+          }
         })
         .catch(() => {});
     }
   }, []);
- // maths out total games played
+
   const totalGames = userStats.wins + userStats.losses;
-  // does win rate
-  const winRate = totalGames > 0 ? ((userStats.wins / totalGames) * 100).toFixed(1) : '0.0';
+
+  const winRate = totalGames > 0
+    ? ((userStats.wins / totalGames) * 100).toFixed(1)
+    : '0.0';
 
   return (
     <main className="main-content">
-      <div className="user-badge mb-2">Profile: <span id="username-val" className="highlight">{username}</span></div>
 
-      {/* Account stats */}
-      <section className="card db-card text-white">
-        <h3 className="text-warning h5">Lifetime Combat Record</h3>
-        <div className="stats-grid">
-          <div className="stat-box text-light">
-            <span className="stat-label text-light">Wins / Losses: </span>
-            <span className="stat-value highlight">{userStats.wins} / {userStats.losses}</span>
+      {/* Player profile */}
+      <section className="win95-window">
+
+        <div className="window-titlebar">
+          <span>PLAYER PROFILE</span>
+          <span className="window-controls">_ □ X</span>
+        </div>
+
+        <div className="window-content">
+          <p className="mb-0" style={{ fontSize: '0.65rem' }}>
+            Logged in as:
+          </p>
+
+          <h3 className="h6 mt-2 mb-0 highlight">
+            {username}
+          </h3>
+        </div>
+
+      </section>
+
+      {/* Lifetime combat record */}
+      <section className="win95-window">
+
+        <div className="window-titlebar">
+          <span>LIFETIME COMBAT RECORD</span>
+          <span className="window-controls">_ □ X</span>
+        </div>
+
+        <div className="window-content">
+
+          <div className="stats-grid">
+
+            <div className="stat-box">
+              <span className="stat-label">Wins / Losses</span>
+              <span className="stat-value">
+                {userStats.wins} / {userStats.losses}
+              </span>
+            </div>
+
+            <div className="stat-box">
+              <span className="stat-label">Win Rate</span>
+              <span className="stat-value">
+                {winRate}%
+              </span>
+            </div>
+
+            <div className="stat-box">
+              <span className="stat-label">Total Damage</span>
+              <span className="stat-value">
+                {userStats.totalDamage.toLocaleString()}
+              </span>
+            </div>
+
+            <div className="stat-box">
+              <span className="stat-label">Pieces Destroyed</span>
+              <span className="stat-value">
+                {userStats.piecesDestroyed}
+              </span>
+            </div>
+
           </div>
-          <div className="stat-box text-light">
-            <span className="stat-label text-light">Win Rate: </span>
-            <span className="stat-value highlight">{winRate}%</span>
-          </div>
-          <div className="stat-box text-light">
-            <span className="stat-label text-light">Total Damage: </span>
-            <span className="stat-value highlight">{userStats.totalDamage.toLocaleString()}</span>
-          </div>
-          <div className="stat-box text-light">
-            <span className="stat-label text-light">Pieces Destroyed: </span>
-            <span className="stat-value highlight">{userStats.piecesDestroyed}</span>
-          </div>
+
         </div>
       </section>
 
-      {/* Piece stats */}
-      <section className="card db-card text-white">
-        <h3 className="text-warning h5">Piece Kills & Performance</h3>
-        <div className="table-responsive">
-          <table className="table table-dark table-striped align-middle mb-2 text-warning" style={{ fontSize: '0.6rem' }}>
+      {/* Piece performance */}
+      <section className="win95-window">
+
+        <div className="window-titlebar">
+          <span>PIECE PERFORMANCE</span>
+          <span className="window-controls">_ □ X</span>
+        </div>
+
+        <div className="window-content">
+
+          <table
+            className="table table-striped align-middle mb-2"
+            style={{ fontSize: '0.65rem' }}
+          >
             <thead>
               <tr>
                 <th>Piece</th>
                 <th>Kills</th>
               </tr>
             </thead>
+
             <tbody>
-              {Object.entries(userStats.pieceKills || {}).map(([piece, kills]) => (
-                <tr key={piece}>
-                  <td>{piece}</td>
-                  <td>{kills}</td>
-                </tr>
-              ))}
+              {Object.entries(userStats.pieceKills || {}).map(
+                ([piece, kills]) => (
+                  <tr key={piece}>
+                    <td>{piece}</td>
+                    <td>{kills}</td>
+                  </tr>
+                )
+              )}
             </tbody>
           </table>
+
+          <p className="mb-0 text-secondary"
+            style={{ fontSize: '0.5rem' }}>
+            Backend Service Data
+          </p>
+
         </div>
-        <span className="api-tag text-secondary">Backend Service Data</span>
       </section>
+
     </main>
   );
 }
