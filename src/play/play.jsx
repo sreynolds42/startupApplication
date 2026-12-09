@@ -3,6 +3,7 @@ import { gameNotifier } from './gameNotifier';
 import { executeMove } from './gameLogic';
 
 const STORAGE_KEY = 'echoIgnitionGameState';
+const LEVELS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2'];
 
 const baseStats = {
   pawn:   { hp: 5, maxHp: 5, attack: 3 },
@@ -118,6 +119,7 @@ export function Play() {
   const [selectedSquare, setSelectedSquare] = useState(null);
   const [turn, setTurn] = useState(savedState?.turn || 'white');
   const [activeAbility, setActiveAbility] = useState(savedState?.activeAbility || 'echo');
+  const [currentLevel, setCurrentLevel] = useState(savedState?.currentLevel || '0-0');
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
 
   useEffect(() => {
@@ -132,12 +134,12 @@ export function Play() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ board, turn, activeAbility, puzzleData })
+        JSON.stringify({ board, turn, activeAbility, puzzleData, currentLevel })
       );
     } catch {
       // ignore storage errors
     }
-  }, [board, turn, activeAbility, puzzleData, hasInitialized]);
+  }, [board, turn, activeAbility, puzzleData, currentLevel, hasInitialized]);
 
   // Sync progress across open tabs
   useEffect(() => {
@@ -155,6 +157,7 @@ export function Play() {
         if (next.turn) setTurn(next.turn);
         if (next.activeAbility) setActiveAbility(next.activeAbility);
         setPuzzleData(next.puzzleData || null);
+        if (next.currentLevel) setCurrentLevel(next.currentLevel);
         setSelectedSquare(null);
         setHasInitialized(true);
       } catch {
@@ -251,9 +254,36 @@ export function Play() {
       setSelectedSquare(null);
       setActiveAbility('echo');
       setPuzzleData(null);
+      setCurrentLevel('0-0');
       setHasInitialized(true);
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const loadLevel = async (levelId) => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/levels/${levelId}.txt`);
+      if (!response.ok) {
+        throw new Error(`Failed to load level ${levelId}`);
+      }
+      const textData = await response.text();
+      setBoard(parseTextLevel(textData));
+      setTurn('white');
+      setSelectedSquare(null);
+      setActiveAbility('echo');
+      setPuzzleData(null);
+      setCurrentLevel(levelId);
+      setHasInitialized(true);
+
+      pushAndBroadcast(username, `loaded Level ${levelId}!`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -275,6 +305,9 @@ export function Play() {
       setSelectedSquare(null);
       setActiveAbility('echo');
       pushAndBroadcast(username, `reset Daily Puzzle #${puzzleData.puzzle.id}.`);
+    } else if (currentLevel && currentLevel !== '0-0') {
+      await loadLevel(currentLevel);
+      pushAndBroadcast(username, `reset Level ${currentLevel}.`);
     } else {
       await loadBaselineLevel();
       pushAndBroadcast(username, 'reset the level.');
@@ -452,148 +485,183 @@ export function Play() {
 
   return (
     <main className="main-content play-layout">
-      <button 
-        className="btn btn-sm btn-outline-warning text-white position-absolute end-0 top-50 translate-middle-y me-2"
-        onClick={fetchDailyPuzzle}
-        disabled={loading}
-      >
-        {loading ? 'Loading...' : 'Daily Puzzle'}
-      </button>
+      <div className="play-stage-wrap">
+        <div className="play-spacer" aria-hidden="true" />
 
-      <div className="game-status">
-        Player: <span className="highlight me-3">{username}</span>
-        Turn: <span className="highlight">{turn.toUpperCase()}</span>
-      </div>
+        <div className="d-flex flex-column align-items-center w-100" style={{ maxWidth: '420px' }}>
+          <div className="game-status">
+            Player: <span className="highlight me-3">{username}</span>
+            Turn: <span className="highlight">{turn.toUpperCase()}</span>
+          </div>
 
-      {error && <div className="alert alert-danger py-1 px-2 my-2 small">{error}</div>}
-      {puzzleData && (
-        <section className="card bg-dark border-warning my-2 text-start small">
-          <h4 className="h6 text-warning mb-1">Puzzle Rating: {puzzleData.puzzle.rating}</h4>
-        </section>
-      )}
+          {error && <div className="alert alert-danger py-1 px-2 my-2 small">{error}</div>}
 
-      {/* Board */}
-      <section className="board-container">
-        <div className="chess-board" style={{ position: 'relative' }}>
-          {board.map((rowArr, rowIndex) =>
-            rowArr.map((cell, colIndex) => {
-              const isDark = (rowIndex + colIndex) % 2 === 1;
-              const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
+          {/* Board */}
+          <section className="board-container">
+            <div className="chess-board" style={{ position: 'relative' }}>
+              {board.map((rowArr, rowIndex) =>
+                rowArr.map((cell, colIndex) => {
+                  const isDark = (rowIndex + colIndex) % 2 === 1;
+                  const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
 
-              return (
-                <div
-                  key={`${rowIndex}-${colIndex}`}
-                  className={`square ${isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
-                  onClick={() => handleSquareClick(rowIndex, colIndex)}
-                  style={{ position: 'relative', cursor: 'pointer' }}
-                >
-                  {cell && (
-                    <>
-                      <span>{cell.symbol}</span>
-                      {/* Health Bar Overlay */}
-                      <div
-                        style={{
-                          position: 'absolute',
-                          bottom: '3px',
-                          left: '4px',
-                          right: '4px',
-                          height: '4px',
-                          backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                          borderRadius: '2px',
-                          overflow: 'hidden'
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${Math.max(0, (cell.hp / cell.maxHp) * 100)}%`,
-                            height: '100%',
-                            backgroundColor: cell.color === 'white' ? '#4caf50' : '#f44336',
-                            transition: 'width 0.2s ease-in-out'
-                          }}
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })
-          )}
+                  return (
+                    <div
+                      key={`${rowIndex}-${colIndex}`}
+                      className={`square ${isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
+                      onClick={() => handleSquareClick(rowIndex, colIndex)}
+                      style={{ position: 'relative', cursor: 'pointer' }}
+                    >
+                      {cell && (
+                        <>
+                          <span>{cell.symbol}</span>
+                          {/* Health Bar Overlay */}
+                          <div
+                            style={{
+                              position: 'absolute',
+                              bottom: '3px',
+                              left: '4px',
+                              right: '4px',
+                              height: '4px',
+                              backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                              borderRadius: '2px',
+                              overflow: 'hidden'
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${Math.max(0, (cell.hp / cell.maxHp) * 100)}%`,
+                                height: '100%',
+                                backgroundColor: cell.color === 'white' ? '#4caf50' : '#f44336',
+                                transition: 'width 0.2s ease-in-out'
+                              }}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
 
-          {/* Explosion GIF Overlays */}
-          {explosions.map(exp => {
-            const topPercent = (exp.row / 8) * 100;
-            const leftPercent = (exp.col / 8) * 100;
+              {/* Explosion GIF Overlays */}
+              {explosions.map(exp => {
+                const topPercent = (exp.row / 8) * 100;
+                const leftPercent = (exp.col / 8) * 100;
 
-            return (
-              <img
-                key={exp.id}
-                src={`/explosion.gif?v=${exp.id}`}
-                alt="explosion"
-                style={{
-                  position: 'absolute',
-                  top: `${topPercent}%`,
-                  left: `${leftPercent}%`,
-                  width: '12.5%',
-                  height: '12.5%',
-                  pointerEvents: 'none',
-                  zIndex: 10,
-                  objectFit: 'cover'  
-                }}
-              />
-            );
-          })}
+                return (
+                  <img
+                    key={exp.id}
+                    src={`/explosion.gif?v=${exp.id}`}
+                    alt="explosion"
+                    style={{
+                      position: 'absolute',
+                      top: `${topPercent}%`,
+                      left: `${leftPercent}%`,
+                      width: '12.5%',
+                      height: '12.5%',
+                      pointerEvents: 'none',
+                      zIndex: 10,
+                      objectFit: 'cover'  
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Ability Buttons */}
+          <div className="btn-group my-3 w-100" role="group" style={{ maxWidth: '380px' }}>
+            <button 
+              type="button" 
+              className={`btn btn-lg text-white fw-bold btn-echo ${activeAbility === 'echo' ? 'btn-warning text-dark' : ''}`}
+              onClick={() => setActiveAbility('echo')}
+            >
+              Echo
+            </button>
+            <button 
+              type="button" 
+              className={`btn btn-lg text-white fw-bold btn-ignite ${activeAbility === 'ignite' ? 'btn-danger' : ''}`}
+              onClick={() => setActiveAbility('ignite')}
+            >
+              Ignite
+            </button>
+          </div>
+
+          {/* Live WebSocket Event Feed */}
+          <section className="card websocket-card">
+            <div className="window-titlebar">
+              <span>EVENT LOG</span>
+              <span className="window-controls">_ □ X</span>
+            </div>
+
+            <div
+              className="feed-box text-start small"
+              ref={feedContainerRef}
+              style={{ overflowY: 'auto' }}
+            >
+              {chatMessages.map((msg, index) => (
+                <p key={index} className="ws-msg mb-1">
+                  <strong>{msg.from}:</strong> {msg.text}
+                </p>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary fw-bold mt-2 w-100 nav-btn"
+              onClick={handleResetLevel}
+            >
+              Reset
+            </button>
+          </section>
         </div>
-      </section>
 
-      {/* Ability Buttons */}
-      <div className="btn-group my-3 w-100" role="group" style={{ maxWidth: '380px' }}>
-        <button 
-          type="button" 
-          className={`btn btn-lg text-white fw-bold btn-echo ${activeAbility === 'echo' ? 'btn-warning text-dark' : ''}`}
-          onClick={() => setActiveAbility('echo')}
-        >
-          Echo
-        </button>
-        <button 
-          type="button" 
-          className={`btn btn-lg text-white fw-bold btn-ignite ${activeAbility === 'ignite' ? 'btn-danger' : ''}`}
-          onClick={() => setActiveAbility('ignite')}
-        >
-          Ignite
-        </button>
+        {/* Right Side Panel (PC) / Underneath (Mobile): Daily Puzzle + Scrollable 1-1 Grid */}
+        <aside className="card stage-select-panel p-2">
+          <div className="window-titlebar mb-2">
+            <span>STAGE SELECT</span>
+            <span className="window-controls">_ □ X</span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-warning text-white w-100 mb-2"
+            onClick={fetchDailyPuzzle}
+            disabled={loading}
+          >
+            {loading ? 'Loading...' : 'Daily Puzzle'}
+          </button>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '6px',
+              maxHeight: '150px',
+              overflowY: 'auto',
+              padding: '6px',
+              backgroundColor: '#000000',
+              border: '2px inset #ffffff',
+            }}
+          >
+            {LEVELS.map((lvl) => {
+              const isActive = !puzzleData && currentLevel === lvl;
+              return (
+                <button
+                  key={lvl}
+                  type="button"
+                  className={`btn btn-sm fw-bold ${isActive ? 'btn-warning text-dark' : 'btn-secondary'}`}
+                  style={{ fontSize: '0.6rem', padding: '6px 2px', borderRadius: 0 }}
+                  onClick={() => loadLevel(lvl)}
+                  disabled={loading}
+                >
+                  {lvl}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
       </div>
-
-      
-    {/* Live WebSocket Event Feed */}
-    <section className="card websocket-card">
-
-      <div className="window-titlebar">
-        <span>EVENT LOG</span>
-        <span className="window-controls">_ □ X</span>
-      </div>
-
-      <div
-        className="feed-box text-start small"
-        ref={feedContainerRef}
-        style={{ overflowY: 'auto' }}
-      >
-        {chatMessages.map((msg, index) => (
-          <p key={index} className="ws-msg mb-1">
-            <strong>{msg.from}:</strong> {msg.text}
-          </p>
-        ))}
-      </div>
-
-      <button
-        type="button"
-        className="btn btn-sm btn-secondary fw-bold mt-2 w-100 nav-btn"
-        onClick={handleResetLevel}
-      >
-        Reset
-      </button>
-
-    </section>
-
     </main>
   );
 }
