@@ -429,9 +429,19 @@ export function Play() {
 
     // Detect destroyed pieces accurately:
     const destroyedCoords = [];
+    const holeDeaths = [];
 
     const startPiece = board[start.row][start.col];
     const targetPieceBefore = board[end.row][end.col];
+
+    if (
+      targetPieceBefore?.type === 'hole' &&
+      startPiece &&
+      startPiece.type !== 'wall' &&
+      startPiece.type !== 'hole'
+    ) {
+      holeDeaths.push(startPiece);
+    }
 
     // 1. Normal Capture: If the destination square had an enemy piece, it was destroyed/captured!
     if (
@@ -495,6 +505,10 @@ export function Play() {
     }
 
     pushAndBroadcast(username, actionLog);
+
+    holeDeaths.forEach((deadPiece) => {
+      pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
+    });
 
     setBoard(newBoard);
     setSelectedSquare(null);
