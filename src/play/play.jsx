@@ -67,10 +67,19 @@ const parseTextLevel = (textLayout) => {
   lines.forEach((rowStr, rowIndex) => {
     if (rowIndex > 7) return;
     const chars = rowStr.split(/\s+/);
-    
+
     chars.forEach((char, colIndex) => {
       if (colIndex > 7) return;
-      if (pieceMap[char]) {
+      if (char === '#') {
+        newBoard[rowIndex][colIndex] = {
+          type: 'wall',
+          symbol: '',
+          color: 'wall',
+          hp: 1,
+          maxHp: 1,
+          attack: 0,
+        };
+      } else if (pieceMap[char]) {
         const info = pieceMap[char];
         const stats = baseStats[info.type];
         newBoard[rowIndex][colIndex] = {
@@ -168,7 +177,7 @@ export function Play() {
     window.addEventListener('storage', handleStorageSync);
     return () => window.removeEventListener('storage', handleStorageSync);
   }, []);
-  
+
   // State to track active explosions: array of { id, row, col }
   const [explosions, setExplosions] = useState([]);
 
@@ -317,7 +326,7 @@ export function Play() {
   // Helper to trigger explosions on specific squares
   const triggerExplosions = (coordsList) => {
     if (!coordsList || coordsList.length === 0) return;
-    
+
     const newExplosions = coordsList.map(c => ({
       id: `${c.row}-${c.col}-${Date.now()}-${Math.random()}`,
       row: c.row,
@@ -365,7 +374,6 @@ export function Play() {
       } else {
         throw new Error('Puzzle did not contain a valid FEN position');
       }
-
     } catch (err) {
       setError(err.message);
     } finally {
@@ -375,6 +383,7 @@ export function Play() {
 
   const handleSquareClick = (rowIndex, colIndex) => {
     const clickedPiece = board[rowIndex][colIndex];
+    if (clickedPiece?.type === 'wall') return;
 
     if (!selectedSquare) {
       if (clickedPiece && clickedPiece.color === turn) {
@@ -416,9 +425,12 @@ export function Play() {
     const targetPieceBefore = board[end.row][end.col];
 
     // 1. Normal Capture: If the destination square had an enemy piece, it was destroyed/captured!
-    if (targetPieceBefore && targetPieceBefore.color !== startPiece.color) {
+    if (
+      targetPieceBefore &&
+      targetPieceBefore.type !== 'wall' &&
+      targetPieceBefore.color !== startPiece.color
+    ) {
       destroyedCoords.push({ row: end.row, col: end.col });
-      // Update stats for normal capture damage/kill
       updatePlayerStats(targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5, targetPieceBefore);
     }
 
@@ -428,23 +440,19 @@ export function Play() {
         const oldPiece = board[r][c];
         const newPiece = newBoard[r][c];
 
-        if (!oldPiece) continue;
+        if (!oldPiece || oldPiece.type === 'wall') continue;
 
         const isStartingSquare = (r === start.row && c === start.col);
         const isDestinationSquare = (r === end.row && c === end.col);
 
-        // Skip the destination square since we already handled normal captures above
         if (isDestinationSquare) continue;
 
-        // Piece dropped to 0 or lower HP (via AoE / direct damage)
         if (newPiece && newPiece.hp <= 0) {
           if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
             destroyedCoords.push({ row: r, col: c });
             updatePlayerStats(oldPiece.hp, oldPiece);
           }
-        }
-        // Piece vanished completely (null) anywhere else (excluding the start square)
-        else if (!newPiece && !isStartingSquare) {
+        } else if (!newPiece && !isStartingSquare) {
           if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
             destroyedCoords.push({ row: r, col: c });
             updatePlayerStats(oldPiece.hp, oldPiece);
@@ -501,17 +509,18 @@ export function Play() {
             <div className="chess-board" style={{ position: 'relative' }}>
               {board.map((rowArr, rowIndex) =>
                 rowArr.map((cell, colIndex) => {
+                  const isWall = cell?.type === 'wall';
                   const isDark = (rowIndex + colIndex) % 2 === 1;
                   const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
 
                   return (
                     <div
                       key={`${rowIndex}-${colIndex}`}
-                      className={`square ${isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
+                      className={`square ${isWall ? 'wall' : isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
                       onClick={() => handleSquareClick(rowIndex, colIndex)}
-                      style={{ position: 'relative', cursor: 'pointer' }}
+                      style={{ position: 'relative', cursor: isWall ? 'not-allowed' : 'pointer' }}
                     >
-                      {cell && (
+                      {cell && !isWall && (
                         <>
                           <span>{cell.symbol}</span>
                           {/* Health Bar Overlay */}
@@ -561,7 +570,7 @@ export function Play() {
                       height: '12.5%',
                       pointerEvents: 'none',
                       zIndex: 10,
-                      objectFit: 'cover'  
+                      objectFit: 'cover'
                     }}
                   />
                 );
@@ -571,15 +580,15 @@ export function Play() {
 
           {/* Ability Buttons */}
           <div className="btn-group my-3 w-100" role="group" style={{ maxWidth: '380px' }}>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className={`btn btn-lg text-white fw-bold btn-echo ${activeAbility === 'echo' ? 'btn-warning text-dark' : ''}`}
               onClick={() => setActiveAbility('echo')}
             >
               Echo
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className={`btn btn-lg text-white fw-bold btn-ignite ${activeAbility === 'ignite' ? 'btn-danger' : ''}`}
               onClick={() => setActiveAbility('ignite')}
             >
