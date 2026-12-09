@@ -106,6 +106,18 @@ const parseTextLevel = (textLayout) => {
   return newBoard;
 };
 
+const isKingAlive = (grid, color) => {
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const cell = grid[r]?.[c];
+      if (cell && cell.type === 'king' && cell.color === color && cell.hp > 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
 // translate array positions to chess notation
 const getSquareNotation = (row, col) => {
   const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -332,6 +344,25 @@ export function Play() {
     }
   };
 
+  const advanceToNextLevel = async () => {
+    const currentIndex = LEVELS.indexOf(currentLevel);
+
+    if (currentIndex !== -1 && currentIndex < LEVELS.length - 1) {
+      const nextLevel = LEVELS[currentIndex + 1];
+      pushAndBroadcast('System', `Black king defeated! Advancing to Level ${nextLevel}...`);
+      await loadLevel(nextLevel);
+      return;
+    }
+
+    if (currentLevel === '0-0' && LEVELS.length > 0) {
+      pushAndBroadcast('System', `Black king defeated! Advancing to Level ${LEVELS[0]}...`);
+      await loadLevel(LEVELS[0]);
+      return;
+    }
+
+    pushAndBroadcast('System', 'Black king defeated! All stages cleared.');
+  };
+
   // Helper to trigger explosions on specific squares
   const triggerExplosions = (coordsList) => {
     if (!coordsList || coordsList.length === 0) return;
@@ -390,7 +421,7 @@ export function Play() {
     }
   };
 
-  const handleSquareClick = (rowIndex, colIndex) => {
+  const handleSquareClick = async (rowIndex, colIndex) => {
     const clickedPiece = board[rowIndex][colIndex];
     if (clickedPiece?.type === 'wall') return;
 
@@ -510,9 +541,21 @@ export function Play() {
       pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
     });
 
+    const hadWhiteKing = isKingAlive(board, 'white');
+    const hadBlackKing = isKingAlive(board, 'black');
+    const hasWhiteKingAfter = isKingAlive(newBoard, 'white');
+    const hasBlackKingAfter = isKingAlive(newBoard, 'black');
+
     setBoard(newBoard);
     setSelectedSquare(null);
     setTurn(prev => (prev === 'white' ? 'black' : 'white'));
+
+    if (hadWhiteKing && !hasWhiteKingAfter) {
+      pushAndBroadcast('System', 'White king died! Resetting level...');
+      await handleResetLevel();
+    } else if (hadBlackKing && !hasBlackKingAfter) {
+      await advanceToNextLevel();
+    }
   };
 
   return (
