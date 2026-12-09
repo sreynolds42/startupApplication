@@ -8,6 +8,7 @@ import {
   computeWhiteVisibility,
   getSquareNotation,
 } from './zoneSystem';
+import { pickBlackAiMove } from './blackAI';
 import { BoardView } from './boardView';
 import { AbilityAndLogControls, StageSelectPanel } from './playPanels';
 
@@ -305,7 +306,93 @@ export function Play() {
     }
   };
 
+  const performMove = useCallback(async (start, end, abilityToUse) => {
+    const currentBoard = boardRef.current;
+    const newBoard = executeMove(currentBoard, start, end, abilityToUse);
+
+    if (newBoard === currentBoard) {
+      setChatMessages(prev => [...prev.slice(-4), { from: 'System', text: 'Illegal move!' }]);
+      setSelectedSquare(null);
+      return false;
+    }
+
+    const destroyedCoords = [];
+    const holeDeaths = [];
+    const startPiece = currentBoard[start.row][start.col];
+    const targetPieceBefore = currentBoard[end.row][end.col];
+
+    if (targetPieceBefore?.type === 'hole' && startPiece && startPiece.type !== 'wall' && startPiece.type !== 'hole') {
+      holeDeaths.push(startPiece);
+    }
+
+    if (targetPieceBefore && targetPieceBefore.type !== 'wall' && targetPieceBefore.type !== 'hole' && targetPieceBefore.color !== startPiece.color) {
+      destroyedCoords.push({ row: end.row, col: end.col });
+      updatePlayerStats(targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5, targetPieceBefore);
+    }
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const oldPiece = currentBoard[r][c];
+        const newPiece = newBoard[r][c];
+        if (!oldPiece || oldPiece.type === 'wall' || oldPiece.type === 'hole') continue;
+        if (r === end.row && c === end.col) continue;
+
+        const isStartingSquare = r === start.row && c === start.col;
+        if ((newPiece && newPiece.hp <= 0) || ((!newPiece || newPiece.type === 'hole') && !isStartingSquare)) {
+          if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
+            destroyedCoords.push({ row: r, col: c });
+            updatePlayerStats(oldPiece.hp, oldPiece);
+          }
+        }
+      }
+    }
+
+    if (destroyedCoords.length > 0) triggerExplosions(destroyedCoords);
+
+    const fromSquare = getSquareNotation(start.row, start.col);
+    const toSquare = getSquareNotation(end.row, end.col);
+    let actionLog =
+      abilityToUse === 'echo'
+        ? `${startPiece.color} ${startPiece.type} echoed from ${fromSquare} targeting ${toSquare}!`
+        : abilityToUse === 'ignite'
+          ? `${startPiece.color} ${startPiece.type} ignited ${toSquare} with AoE damage!`
+          : `${startPiece.color} ${startPiece.type} moved/attacked from ${fromSquare} to ${toSquare}.`;
+
+    if (destroyedCoords.length > 0) {
+      actionLog += ` (${destroyedCoords.length} piece${destroyedCoords.length > 1 ? 's' : ''} destroyed)`;
+    }
+
+    pushAndBroadcast(username, actionLog);
+    holeDeaths.forEach((deadPiece) => {
+      pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
+    });
+
+    setBoard(newBoard);
+    setSelectedSquare(null);
+    setTurn(prev => (prev === 'white' ? 'black' : 'white'));
+    await evaluateKingOutcome(currentBoard, newBoard);
+    return true;
+  }, [evaluateKingOutcome, pushAndBroadcast, triggerExplosions, updatePlayerStats, username]);
+
+  useEffect(() => {
+    if (turn !== 'black' || !hasInitialized) return;
+
+    const timerId = setTimeout(() => {
+      const choice = pickBlackAiMove(boardRef.current, zoneTarget);
+      if (!choice) {
+        pushAndBroadcast('System', 'Black has no legal moves — passing turn.');
+        setTurn('white');
+        return;
+      }
+      performMove(choice.start, choice.end, choice.ability);
+    }, 450);
+
+    return () => clearTimeout(timerId);
+  }, [turn, hasInitialized, zoneTarget, performMove, pushAndBroadcast]);
+
   const handleSquareClick = async (rowIndex, colIndex) => {
+    if (turn !== 'white') return;
+
     const clickedPiece = board[rowIndex][colIndex];
     if (clickedPiece?.type === 'wall') return;
 
@@ -326,71 +413,7 @@ export function Play() {
       return;
     }
 
-    const start = selectedSquare;
-    const end = { row: rowIndex, col: colIndex };
-    const newBoard = executeMove(board, start, end, activeAbility);
-
-    if (newBoard === board) {
-      setChatMessages(prev => [...prev.slice(-4), { from: 'System', text: 'Illegal move!' }]);
-      setSelectedSquare(null);
-      return;
-    }
-
-    const destroyedCoords = [];
-    const holeDeaths = [];
-    const startPiece = board[start.row][start.col];
-    const targetPieceBefore = board[end.row][end.col];
-
-    if (targetPieceBefore?.type === 'hole' && startPiece && startPiece.type !== 'wall' && startPiece.type !== 'hole') {
-      holeDeaths.push(startPiece);
-    }
-
-    if (targetPieceBefore && targetPieceBefore.type !== 'wall' && targetPieceBefore.type !== 'hole' && targetPieceBefore.color !== startPiece.color) {
-      destroyedCoords.push({ row: end.row, col: end.col });
-      updatePlayerStats(targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5, targetPieceBefore);
-    }
-
-    for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 8; c++) {
-        const oldPiece = board[r][c];
-        const newPiece = newBoard[r][c];
-        if (!oldPiece || oldPiece.type === 'wall' || oldPiece.type === 'hole') continue;
-        if (r === end.row && c === end.col) continue;
-
-        const isStartingSquare = r === start.row && c === start.col;
-        if ((newPiece && newPiece.hp <= 0) || ((!newPiece || newPiece.type === 'hole') && !isStartingSquare)) {
-          if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
-            destroyedCoords.push({ row: r, col: c });
-            updatePlayerStats(oldPiece.hp, oldPiece);
-          }
-        }
-      }
-    }
-
-    if (destroyedCoords.length > 0) triggerExplosions(destroyedCoords);
-
-    const fromSquare = getSquareNotation(start.row, start.col);
-    const toSquare = getSquareNotation(end.row, end.col);
-    let actionLog =
-      activeAbility === 'echo'
-        ? `${startPiece.color} ${startPiece.type} echoed from ${fromSquare} targeting ${toSquare}!`
-        : activeAbility === 'ignite'
-          ? `${startPiece.color} ${startPiece.type} ignited ${toSquare} with AoE damage!`
-          : `${startPiece.color} ${startPiece.type} moved/attacked from ${fromSquare} to ${toSquare}.`;
-
-    if (destroyedCoords.length > 0) {
-      actionLog += ` (${destroyedCoords.length} piece${destroyedCoords.length > 1 ? 's' : ''} destroyed)`;
-    }
-
-    pushAndBroadcast(username, actionLog);
-    holeDeaths.forEach((deadPiece) => {
-      pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
-    });
-
-    setBoard(newBoard);
-    setSelectedSquare(null);
-    setTurn(prev => (prev === 'white' ? 'black' : 'white'));
-    await evaluateKingOutcome(board, newBoard);
+    await performMove(selectedSquare, { row: rowIndex, col: colIndex }, activeAbility);
   };
 
   const visibilityGrid = fogOfWarEnabled ? computeWhiteVisibility(board) : null;
