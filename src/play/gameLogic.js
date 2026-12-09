@@ -48,15 +48,15 @@ export function executeMove(board, start, end, activeAbility = null) {
   const attacker = board[start.row]?.[start.col];
   const target = board[end.row]?.[end.col];
 
-  if (!attacker) return board;
+  if (!attacker || attacker.type === 'wall') return board;
 
   // --- ECHO ABILITY ---
-  // Valid move on an empty board; strikes an enemy at `end` without moving `attacker`
+  // Validates movement on an empty board (passes through walls/pieces) and strikes an enemy at `end`
   if (activeAbility === 'echo') {
     if (!isValidPieceMove(EMPTY_BOARD, start, end, attacker)) {
       return board;
     }
-    if (!target || target.color === attacker.color) {
+    if (!target || target.type === 'wall' || target.color === attacker.color) {
       return board;
     }
 
@@ -70,7 +70,7 @@ export function executeMove(board, start, end, activeAbility = null) {
   }
 
   // --- STANDARD MOVE & IGNITE (both require a valid move on the actual board) ---
-  if (target && target.color === attacker.color) {
+  if (target && (target.type === 'wall' || target.color === attacker.color)) {
     return board;
   }
 
@@ -97,7 +97,7 @@ export function executeMove(board, start, end, activeAbility = null) {
   }
 
   // --- IGNITE ADDON ---
-  // Splash damage around `end` after resolving the regular move/attack
+  // Splash damage around `end` (including friendly AoE; skips walls, destination, and attacker square)
   if (activeAbility === 'ignite') {
     const splashDamage = Math.floor(attacker.attack / 2);
 
@@ -107,7 +107,7 @@ export function executeMove(board, start, end, activeAbility = null) {
         if (r === attackerPos.row && c === attackerPos.col) continue;
 
         const victim = newBoard[r][c];
-        if (victim) {
+        if (victim && victim.type !== 'wall') {
           victim.hp -= splashDamage;
           if (victim.hp <= 0) {
             newBoard[r][c] = null;
