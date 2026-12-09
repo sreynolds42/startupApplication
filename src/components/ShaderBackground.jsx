@@ -74,30 +74,30 @@ const PRESETS = {
   echo: {
     colorA: [0.02, 0.28, 0.68],
     colorB: [0.05, 0.72, 0.78],
-    intensity: 0.8,
+    intensity: 0,
   },
   
   ignite: {
     colorA: [0.863, 0.078, 0.235],
     colorB: [1.000, 0.647, 0.000],
-    intensity: 0.8,
+    intensity: 0,
   },
 
   home: {
     colorA: [0.00, 0.00, 0.00],
     colorB: [1, 1, 1],
-    intensity: 0.8,
+    intensity: 0,
     // was going to be 0.55, but it would spaz when switching after a bit, so sticking with 0.8 for all
   },
   stats: {
     colorA: [0.06, 0.56, 0.24], // emerald green
     colorB: [0.68, 0.82, 0.08], // electric lime/chartreuse
-    intensity: 0.8,
+    intensity: 0,
   },
   help: {
     colorA: [0.68, 0.24, 0.05], // burnt tangerine
     colorB: [0.14, 0.65, 0.58], // bright seafoam
-    intensity: 0.8,
+    intensity: 0,
   },
 
   /*extra colors lol
