@@ -563,23 +563,37 @@ export function Play() {
         </button>
       </div>
 
-      {/* Live WebSocket Event Feed */}
-      <section className="card websocket-card">
-        <div className="feed-box text-start small" ref={feedContainerRef} style={{ overflowY: 'auto' }}>
-          {chatMessages.map((msg, index) => (
-            <p key={index} className="ws-msg mb-1">
-              <strong>{msg.from}:</strong> {msg.text}
-            </p>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="btn btn-sm btn-secondary fw-bold mt-2 w-100"
-          onClick={handleResetLevel}
-        >
-          Reset
-        </button>
-      </section>
+      
+    {/* Live WebSocket Event Feed */}
+    <section className="card websocket-card">
+
+      <div className="window-titlebar">
+        <span>EVENT LOG</span>
+        <span className="window-controls">_ □ X</span>
+      </div>
+
+      <div
+        className="feed-box text-start small"
+        ref={feedContainerRef}
+        style={{ overflowY: 'auto' }}
+      >
+        {chatMessages.map((msg, index) => (
+          <p key={index} className="ws-msg mb-1">
+            <strong>{msg.from}:</strong> {msg.text}
+          </p>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        className="btn btn-sm btn-secondary fw-bold mt-2 w-100 nav-btn"
+        onClick={handleResetLevel}
+      >
+        Reset
+      </button>
+
+    </section>
+
     </main>
   );
 }

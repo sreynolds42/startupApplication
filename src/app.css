@@ -577,3 +577,120 @@ select:focus,
   border-right: 2px solid #ffffff !important;
   border-bottom: 2px solid #ffffff !important;
 }
+
+
+/* ========================================
+   REUSABLE WINDOWS 95 CONTENT WINDOWS
+======================================== */
+
+.win95-window {
+  background: #c0c0c0;
+  color: #000000;
+  padding: 5px;
+  width: 100%;
+  max-width: 480px;
+  margin-bottom: 1rem;
+
+  border-top: 3px solid #ffffff;
+  border-left: 3px solid #ffffff;
+  border-right: 3px solid #404040;
+  border-bottom: 3px solid #404040;
+
+  box-shadow: 3px 3px 0 #000000;
+}
+
+.win95-window .window-titlebar {
+  background: #000080;
+  color: #ffffff;
+  font-size: 0.65rem;
+  padding: 6px 8px;
+  margin-bottom: 5px;
+
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.win95-window .window-content {
+  background: #ffffff;
+  color: #000000;
+
+  border-top: 2px solid #808080;
+  border-left: 2px solid #808080;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+
+  padding: 12px;
+}
+
+.win95-window h3,
+.win95-window h4,
+.win95-window p,
+.win95-window li,
+.win95-window label,
+.win95-window strong {
+  color: #000000;
+}
+
+.win95-window .highlight {
+  color: #000080;
+}
+
+.win95-window .window-content a {
+  color: #000080;
+}
+
+.win95-window .window-content .table {
+  --bs-table-bg: #ffffff;
+  --bs-table-color: #000000;
+  --bs-table-striped-bg: #e8e8e8;
+  --bs-table-striped-color: #000000;
+  --bs-table-border-color: #808080;
+
+  color: #000000;
+  font-family: Arial, sans-serif;
+}
+
+.win95-window .window-content .table th {
+  color: #000080 !important;
+}
+
+.win95-window .window-content .table td {
+  color: #000000;
+}
+
+.win95-window .window-content .stat-box {
+  background: #c0c0c0;
+  color: #000000;
+  padding: 10px;
+  margin-bottom: 8px;
+
+  border-top: 2px solid #808080;
+  border-left: 2px solid #808080;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+
+.win95-window .window-content .stat-label {
+  display: block;
+  font-size: 0.55rem;
+  margin-bottom: 8px;
+  color: #000000;
+}
+
+.win95-window .window-content .stat-value {
+  font-size: 0.75rem;
+  color: #000080;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 350px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
