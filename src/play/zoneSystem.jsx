@@ -335,8 +335,8 @@ export function ZoneBombOverlay({
       style={{
         position: 'absolute',
         bottom: '-15px',
-        left: '-16px',
-        maxWidth: 'calc(100% - 8px)',
+        left: '-20px',
+        maxWidth: 'calc(115% - 8px)',
         height: '41px',
         width: 'auto',
         objectFit: 'contain',
