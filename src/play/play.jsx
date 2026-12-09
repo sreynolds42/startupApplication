@@ -14,6 +14,7 @@ import { AbilityAndLogControls, StageSelectPanel } from './playPanels';
 
 const STORAGE_KEY = 'echoIgnitionGameState';
 const LEVELS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3'];
+const DAILY_PUZZLE_ZONE_SEC = 16;
 
 const getSavedState = () => {
   try {
@@ -268,8 +269,8 @@ export function Play() {
       if (puzzleData?.puzzle?.fen) {
         const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(puzzleData.puzzle.fen);
         setBoard(puzzleBoard);
-        setFogOfWarEnabled(false);
-        setZoneIntervalSec(null);
+        setFogOfWarEnabled(true);
+        setZoneIntervalSec(DAILY_PUZZLE_ZONE_SEC);
         setTurn(puzzleTurn);
         setSelectedSquare(null);
         setActiveAbility('echo');
@@ -382,11 +383,12 @@ export function Play() {
 
       const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(data.puzzle.fen);
       setBoard(puzzleBoard);
-      setFogOfWarEnabled(false);
-      setZoneIntervalSec(null);
+      setFogOfWarEnabled(true);
+      setZoneIntervalSec(DAILY_PUZZLE_ZONE_SEC);
       setTurn(puzzleTurn);
       setSelectedSquare(null);
       setActiveAbility('echo');
+      setZoneResetKey(k => k + 1);
       setHasInitialized(true);
       pushAndBroadcast(username, `loaded Daily Puzzle #${data.puzzle.id} (Rating: ${data.puzzle.rating})!`);
     } catch (err) {
