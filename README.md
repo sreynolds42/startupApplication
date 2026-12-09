@@ -147,7 +147,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 - [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
 - [x] **Backend listens for WebSocket connection** - Added peer proxy to handle connections
-- [x] **Frontend makes WebSocket connection** - I did not complete this part of the deliverable.
+- [x] **Frontend makes WebSocket connection** - Made gamenotifier to open websocket connection
 - [x] **Data sent over WebSocket connection** - I did not complete this part of the deliverable.
 - [x] **WebSocket data displayed** - 
 - [x] **Application is fully functional** - The app fully does what it's meant to do
