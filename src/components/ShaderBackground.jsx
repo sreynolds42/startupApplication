@@ -30,11 +30,11 @@ const FRAGMENT_SHADER = `
     p *= 1.0 + (0.06 + 0.05 * u_intensity) * r2;
 
     float t = u_time * (0.35 + 0.45 * u_intensity);
-    float warpStrength = 0.45 + 0.35 * u_intensity;
+    float warpStrength = 0.55 + 0.35 * u_intensity;
 
     // Domain warping: feed wave math back into itself for hypnotic swirls
     vec2 q = p;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
       float fi = float(i + 1);
       float angle = t * (0.35 / fi) + length(q) * (1.8 + 0.8 * u_intensity);
       float ca = cos(angle);
@@ -186,6 +186,19 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
       return;
     }
 
+    let isContextLost = false;
+    const handleContextLost = (e) => {
+      e.preventDefault();
+      isContextLost = true;
+      console.warn('WebGL context lost on ShaderBackground canvas');
+    };
+    const handleContextRestored = () => {
+      isContextLost = false;
+      handleResize();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored);
+
     const vertShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
     const fragShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
     if (!vertShader || !fragShader) return;
@@ -234,14 +247,14 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
     let currentIntensity = targetRef.current.intensity;
 
     const isMobile =
-      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
 
-    const handleResize = () => {
-      // Lower DPR cap on mobile so phone GPUs don't overheat or lag over time
-      const maxDpr = isMobile ? 1.0 : 1.5;
-      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-      const width = Math.floor(window.innerWidth * dpr);
-      const height = Math.floor(window.innerHeight * dpr);
+    const applyResize = () => {
+      const baseDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5);
+      const scale = isMobile ? 0.65 : 1.0;
+      const width = Math.floor(window.innerWidth * baseDpr * scale);
+      const height = Math.floor(window.innerHeight * baseDpr * scale);
 
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
@@ -250,18 +263,25 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
       }
     };
 
-    handleResize();
+    let resizeTimer;
+    const handleResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(applyResize, 120);
+    };
+
+    applyResize();
     window.addEventListener('resize', handleResize);
 
     let rafId;
     const startTime = performance.now();
-    let lastFrameTime = startTime;
+    let lastRenderedTime = startTime;
     let isPaused = document.hidden;
+    const minFrameMs = isMobile ? 50 : 0;
 
     const handleVisibilityChange = () => {
       isPaused = document.hidden;
       if (!isPaused) {
-        lastFrameTime = performance.now();
+        lastRenderedTime = performance.now();
       }
     };
 
@@ -269,10 +289,11 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
 
     const render = (now) => {
       rafId = requestAnimationFrame(render);
-      if (isPaused) return;
+      if (isPaused || isContextLost) return;
+      if (minFrameMs > 0 && now - lastRenderedTime < minFrameMs) return;
 
-      const deltaSeconds = Math.min((now - lastFrameTime) / 1000, 0.1);
-      lastFrameTime = now;
+      const deltaSeconds = Math.min((now - lastRenderedTime) / 1000, 0.1);
+      lastRenderedTime = now;
       // Wrap in multiples of 2*PI so trig math doesn't lose mediump precision over long sessions
       const elapsedSeconds = ((now - startTime) / 1000) % 628.3185;
 
@@ -312,8 +333,11 @@ export function ShaderBackground({ pathname = '/', activeAbility = null }) {
 
     return () => {
       cancelAnimationFrame(rafId);
+      clearTimeout(resizeTimer);
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       gl.deleteBuffer(positionBuffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertShader);
