@@ -131,7 +131,7 @@ export function Play() {
         existingStats.kingsTaken = (existingStats.kingsTaken || 0) + 1;
       }
 
-      if (pieceDestroyed) {
+      if (pieceDestroyed && pieceDestroyed.color === 'black') {
         existingStats.piecesDestroyed = (existingStats.piecesDestroyed || 0) + 1;
         const pieceName =
           pieceDestroyed.type.charAt(0).toUpperCase() + pieceDestroyed.type.slice(1);
@@ -332,7 +332,9 @@ export function Play() {
     const sq = getSquareNotation(row, col);
     if (killedPiece) {
       triggerExplosions([{ row, col }]);
-      updatePlayerStats(killedPiece.hp > 0 ? killedPiece.hp : 5, killedPiece);
+      if (killedPiece.color === 'black') {
+        await updatePlayerStats(killedPiece.hp > 0 ? killedPiece.hp : 5, killedPiece);
+      }
       pushAndBroadcast('System', `Zone collapsed ${sq} — ${killedPiece.color} ${killedPiece.type} fell off the board!`);
     } else {
       pushAndBroadcast('System', `Zone collapsed ${sq} into a hole!`);
@@ -381,7 +383,8 @@ export function Play() {
     const holeDeaths = [];
     const startPiece = currentBoard[start.row][start.col];
     const targetPieceBefore = currentBoard[end.row][end.col];
-    const playerAbilityUsed = startPiece?.color === 'white' ? abilityToUse : null;
+    const isWhiteMove = startPiece?.color === 'white';
+    const playerAbilityUsed = isWhiteMove ? abilityToUse : null;
     let recordedAbility = false;
 
     if (targetPieceBefore?.type === 'hole' && startPiece && startPiece.type !== 'wall' && startPiece.type !== 'hole') {
@@ -395,12 +398,14 @@ export function Play() {
       targetPieceBefore.color !== startPiece.color
     ) {
       destroyedCoords.push({ row: end.row, col: end.col });
-      updatePlayerStats(
-        targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5,
-        targetPieceBefore,
-        { abilityUsed: playerAbilityUsed }
-      );
-      recordedAbility = true;
+      if (isWhiteMove && targetPieceBefore.color === 'black') {
+        await updatePlayerStats(
+          targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5,
+          targetPieceBefore,
+          { abilityUsed: playerAbilityUsed }
+        );
+        recordedAbility = true;
+      }
     }
 
     for (let r = 0; r < 8; r++) {
@@ -414,19 +419,21 @@ export function Play() {
         if ((newPiece && newPiece.hp <= 0) || ((!newPiece || newPiece.type === 'hole') && !isStartingSquare)) {
           if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
             destroyedCoords.push({ row: r, col: c });
-            updatePlayerStats(
-              oldPiece.hp,
-              oldPiece,
-              { abilityUsed: !recordedAbility ? playerAbilityUsed : null }
-            );
-            recordedAbility = true;
+            if (isWhiteMove && oldPiece.color === 'black') {
+              await updatePlayerStats(
+                oldPiece.hp,
+                oldPiece,
+                { abilityUsed: !recordedAbility ? playerAbilityUsed : null }
+              );
+              recordedAbility = true;
+            }
           }
         }
       }
     }
 
-    if (!recordedAbility && playerAbilityUsed) {
-      updatePlayerStats(0, null, { abilityUsed: playerAbilityUsed });
+    if (isWhiteMove && !recordedAbility && playerAbilityUsed) {
+      await updatePlayerStats(0, null, { abilityUsed: playerAbilityUsed });
     }
 
     if (destroyedCoords.length > 0) triggerExplosions(destroyedCoords);
