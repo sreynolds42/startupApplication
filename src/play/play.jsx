@@ -122,7 +122,7 @@ export function Play() {
     if (!hasChanges) return;
 
     try {
-      const res = await fetch('/api/stats');
+      const res = await fetch('/api/stats', { credentials: 'include' });
       if (!res.ok) return;
       const existingStats = await res.json();
 
@@ -163,6 +163,7 @@ export function Play() {
 
       await fetch('/api/stats', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(existingStats),
       });
@@ -321,13 +322,19 @@ export function Play() {
       }
 
       const activeLevel = currentLevelRef.current;
+
+      if (activeLevel === '0-0') {
+        pushAndBroadcast('System', 'Black king defeated in Chess (0-0)! Resetting 0-0...');
+        await loadBaselineLevel(false);
+        setZoneResetKey(k => k + 1);
+        return;
+      }
+
       const currentIndex = LEVELS.indexOf(activeLevel);
       const nextLevel =
         currentIndex !== -1 && currentIndex < LEVELS.length - 1
           ? LEVELS[currentIndex + 1]
-          : activeLevel === '0-0' && LEVELS.length > 0
-            ? LEVELS[0]
-            : null;
+          : null;
 
       if (nextLevel) {
         pushAndBroadcast('System', `Black king defeated! Advancing to Level ${nextLevel}...`);
@@ -336,7 +343,7 @@ export function Play() {
         pushAndBroadcast('System', 'Black king defeated! All stages cleared.');
       }
     }
-  }, [handleResetLevel, loadLevel, pushAndBroadcast, updatePlayerStats]);
+  }, [handleResetLevel, loadBaselineLevel, loadLevel, pushAndBroadcast, updatePlayerStats]);
 
   const handleZoneCollapse = useCallback(async ({ row, col, killedPiece, prevBoard, nextBoard }) => {
     if (selectedSquareRef.current === null && selectedSquare?.row === row && selectedSquare?.col === col) {
@@ -463,7 +470,6 @@ export function Play() {
       actionLog += ` (${destroyedCoords.length} piece${destroyedCoords.length > 1 ? 's' : ''} destroyed)`;
     }
 
-    // Update UI immediately before sending background stats request
     pushAndBroadcast(username, actionLog);
     holeDeaths.forEach((deadPiece) => {
       pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
