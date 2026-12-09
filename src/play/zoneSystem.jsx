@@ -58,12 +58,15 @@ export const isHoleCell = (cell) => Boolean(cell && cell.type === 'hole');
 
 export const parseFenToBoard = (fen) => {
   const newBoard = Array(8).fill(null).map(() => Array(8).fill(null));
-  const [position, activeColor] = fen.split(' ');
+  if (!fen) return { board: newBoard, turn: 'white' };
+  const [position = '', activeColor = 'w'] = fen.split(' ');
   const rows = position.split('/');
 
   rows.forEach((rowStr, rowIndex) => {
+    if (rowIndex >= 8) return;
     let colIndex = 0;
     for (const char of rowStr) {
+      if (colIndex >= 8) break;
       if (!isNaN(char)) {
         colIndex += parseInt(char, 10);
       } else if (pieceMap[char]) {
@@ -87,7 +90,7 @@ export const parseFenToBoard = (fen) => {
 
 export const parseTextLevel = (textLayout) => {
   const newBoard = Array(8).fill(null).map(() => Array(8).fill(null));
-  const lines = textLayout
+  const lines = (textLayout || '')
     .trim()
     .split('\n')
     .map(line => line.trim())
@@ -157,6 +160,7 @@ const getRingCoords = (layer) => {
 };
 
 export const pickNextZoneSquare = (grid) => {
+  if (!grid) return null;
   for (let layer = 0; layer <= 3; layer++) {
     const ring = getRingCoords(layer);
     const availableTiles = [];
@@ -184,6 +188,7 @@ export const pickNextZoneSquare = (grid) => {
 };
 
 export const isKingAlive = (grid, color) => {
+  if (!grid) return false;
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const cell = grid[r]?.[c];
@@ -197,6 +202,7 @@ export const isKingAlive = (grid, color) => {
 
 export const computeWhiteVisibility = (grid) => {
   const visible = Array(8).fill(null).map(() => Array(8).fill(false));
+  if (!grid) return visible;
 
   for (let pr = 0; pr < 8; pr++) {
     for (let pc = 0; pc < 8; pc++) {
@@ -217,7 +223,7 @@ export const computeWhiteVisibility = (grid) => {
 
         while (r >= 0 && r < 8 && c >= 0 && c < 8) {
           visible[r][c] = true;
-          const occupant = grid[r][c];
+          const occupant = grid[r]?.[c];
           if (occupant && (occupant.type === 'wall' || occupant.color === 'black')) {
             break;
           }
@@ -248,6 +254,8 @@ export function ZoneBombOverlay({
   const [zoneProgress, setZoneProgress] = useState(0);
   const zoneTargetRef = useRef(zoneTarget);
   zoneTargetRef.current = zoneTarget;
+  const onZoneCollapseRef = useRef(onZoneCollapse);
+  onZoneCollapseRef.current = onZoneCollapse;
 
   useEffect(() => {
     if (!zoneIntervalSec || zoneIntervalSec <= 0) {
@@ -274,6 +282,8 @@ export function ZoneBombOverlay({
         setZoneProgress(0);
 
         const prevBoard = boardRef.current;
+        if (!prevBoard) return;
+
         const target = zoneTargetRef.current || pickNextZoneSquare(prevBoard);
         if (!target) {
           setZoneTarget(null);
@@ -292,7 +302,7 @@ export function ZoneBombOverlay({
         nextBoard[row][col] = createHoleCell();
 
         if (
-          selectedSquareRef.current &&
+          selectedSquareRef?.current &&
           selectedSquareRef.current.row === row &&
           selectedSquareRef.current.col === col
         ) {
@@ -301,20 +311,21 @@ export function ZoneBombOverlay({
 
         const nextTarget = pickNextZoneSquare(nextBoard);
         setZoneTarget(nextTarget);
-        onZoneCollapse({ row, col, killedPiece, prevBoard, nextBoard });
+        onZoneCollapseRef.current?.({ row, col, killedPiece, prevBoard, nextBoard });
       } else {
         setZoneProgress(Math.min(0.9999, elapsed / durationMs));
       }
     }, 50);
 
     return () => clearInterval(intervalId);
-  }, [zoneIntervalSec, boardRef, selectedSquareRef, setZoneTarget, onZoneCollapse]);
+  }, [zoneIntervalSec, boardRef, selectedSquareRef, setZoneTarget]);
 
   if (!zoneIntervalSec || zoneIntervalSec <= 0) return null;
 
+  const curvedProgress = zoneIntervalSec >= 5 ? Math.pow(zoneProgress, 1.6) : zoneProgress;
   const rawIndex = Math.min(
     BOMB_STATES.length - 1,
-    Math.max(0, Math.floor(zoneProgress * BOMB_STATES.length))
+    Math.max(0, Math.floor(curvedProgress * BOMB_STATES.length))
   );
   const bombStateIndex = BOMB_STATES.length - 1 - rawIndex;
 
@@ -325,10 +336,12 @@ export function ZoneBombOverlay({
       style={{
         position: 'absolute',
         bottom: '-15px',
-        left: '4px',
+        left: '-16px',
         maxWidth: 'calc(100% - 8px)',
-        height: '31px',
+        height: '41px',
         width: 'auto',
+        objectFit: 'contain',
+        objectPosition: 'left bottom',
         pointerEvents: 'none',
         zIndex: 12,
         imageRendering: 'pixelated',

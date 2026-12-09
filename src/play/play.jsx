@@ -8,8 +8,8 @@ import {
   computeWhiteVisibility,
   getSquareNotation,
 } from './zoneSystem';
-import { BoardView } from '/BoardView';
-import { AbilityAndLogControls, StageSelectPanel } from './PlayPanels';
+import { BoardView } from './boardView';
+import { AbilityAndLogControls, StageSelectPanel } from './playPanels';
 
 const STORAGE_KEY = 'echoIgnitionGameState';
 const LEVELS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2'];
