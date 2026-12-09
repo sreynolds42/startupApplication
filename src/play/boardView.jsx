@@ -7,6 +7,7 @@ export function BoardView({
   fogOfWarEnabled,
   visibilityGrid,
   zoneIntervalSec,
+  zoneResetKey = 0,
   zoneTarget,
   setZoneTarget,
   boardRef,
@@ -112,6 +113,7 @@ export function BoardView({
 
         <ZoneBombOverlay
           zoneIntervalSec={zoneIntervalSec}
+          zoneResetKey={zoneResetKey}
           boardRef={boardRef}
           selectedSquareRef={selectedSquareRef}
           zoneTarget={zoneTarget}

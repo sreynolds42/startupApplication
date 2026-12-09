@@ -245,6 +245,7 @@ export const getSquareNotation = (row, col) => {
 
 export function ZoneBombOverlay({
   zoneIntervalSec,
+  zoneResetKey = 0,
   boardRef,
   selectedSquareRef,
   zoneTarget,
@@ -318,7 +319,7 @@ export function ZoneBombOverlay({
     }, 50);
 
     return () => clearInterval(intervalId);
-  }, [zoneIntervalSec, boardRef, selectedSquareRef, setZoneTarget]);
+  }, [zoneIntervalSec, zoneResetKey, boardRef, selectedSquareRef, setZoneTarget]);
 
   if (!zoneIntervalSec || zoneIntervalSec <= 0) return null;
 

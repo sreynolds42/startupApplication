@@ -39,6 +39,7 @@ export function Play() {
   const [currentLevel, setCurrentLevel] = useState(savedState?.currentLevel || '0-0');
   const [fogOfWarEnabled, setFogOfWarEnabled] = useState(Boolean(savedState?.fogOfWarEnabled));
   const [zoneIntervalSec, setZoneIntervalSec] = useState(savedState?.zoneIntervalSec || null);
+  const [zoneResetKey, setZoneResetKey] = useState(0);
   const [zoneTarget, setZoneTarget] = useState(null);
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
   const [explosions, setExplosions] = useState([]);
@@ -206,12 +207,15 @@ export function Play() {
       setTurn(puzzleTurn);
       setSelectedSquare(null);
       setActiveAbility('echo');
+      setZoneResetKey(k => k + 1);
       pushAndBroadcast(username, `reset Daily Puzzle #${puzzleData.puzzle.id}.`);
     } else if (currentLevel && currentLevel !== '0-0') {
       await loadLevel(currentLevel);
+      setZoneResetKey(k => k + 1);
       pushAndBroadcast(username, `reset Level ${currentLevel}.`);
     } else {
       await loadBaselineLevel();
+      setZoneResetKey(k => k + 1);
       pushAndBroadcast(username, 'reset the level.');
     }
   }, [puzzleData, currentLevel, loadLevel, loadBaselineLevel, pushAndBroadcast, username]);
@@ -410,6 +414,7 @@ export function Play() {
             fogOfWarEnabled={fogOfWarEnabled}
             visibilityGrid={visibilityGrid}
             zoneIntervalSec={zoneIntervalSec}
+            zoneResetKey={zoneResetKey}
             zoneTarget={zoneTarget}
             setZoneTarget={setZoneTarget}
             boardRef={boardRef}
