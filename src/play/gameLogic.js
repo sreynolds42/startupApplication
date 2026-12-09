@@ -3,6 +3,15 @@ import { isValidPieceMove } from './movementRules.js';
 
 const EMPTY_BOARD = Array(8).fill(null).map(() => Array(8).fill(null));
 
+const createHoleCell = () => ({
+  type: 'hole',
+  symbol: '',
+  color: 'hole',
+  hp: 1,
+  maxHp: 1,
+  attack: 0,
+});
+
 export function createInitialBoard() {
   const board = Array(8).fill(null).map(() => Array(8).fill(null));
 
@@ -48,15 +57,15 @@ export function executeMove(board, start, end, activeAbility = null) {
   const attacker = board[start.row]?.[start.col];
   const target = board[end.row]?.[end.col];
 
-  if (!attacker || attacker.type === 'wall') return board;
+  if (!attacker || attacker.type === 'wall' || attacker.type === 'hole') return board;
 
   // --- ECHO ABILITY ---
-  // Validates movement on an empty board (passes through walls/pieces) and strikes an enemy at `end`
+  // Validates movement on an empty board (passes through walls/holes/pieces) and strikes an enemy at `end`
   if (activeAbility === 'echo') {
     if (!isValidPieceMove(EMPTY_BOARD, start, end, attacker)) {
       return board;
     }
-    if (!target || target.type === 'wall' || target.color === attacker.color) {
+    if (!target || target.type === 'wall' || target.type === 'hole' || target.color === attacker.color) {
       return board;
     }
 
@@ -80,9 +89,10 @@ export function executeMove(board, start, end, activeAbility = null) {
 
   const newBoard = board.map(row => row.map(cell => (cell ? { ...cell } : null)));
   const nextAttacker = newBoard[start.row][start.col];
+  const landingOnHole = target?.type === 'hole';
   let attackerPos = { row: start.row, col: start.col };
 
-  if (target) {
+  if (target && target.type !== 'hole') {
     const nextTarget = newBoard[end.row][end.col];
     nextTarget.hp -= attacker.attack;
     if (nextTarget.hp <= 0) {
@@ -90,6 +100,11 @@ export function executeMove(board, start, end, activeAbility = null) {
       newBoard[start.row][start.col] = null;
       attackerPos = { row: end.row, col: end.col };
     }
+  } else if (landingOnHole) {
+    // Stepping onto a hole immediately kills the piece and leaves the hole intact
+    newBoard[end.row][end.col] = createHoleCell();
+    newBoard[start.row][start.col] = null;
+    attackerPos = { row: end.row, col: end.col };
   } else {
     newBoard[end.row][end.col] = nextAttacker;
     newBoard[start.row][start.col] = null;
@@ -97,7 +112,7 @@ export function executeMove(board, start, end, activeAbility = null) {
   }
 
   // --- IGNITE ADDON ---
-  // Splash damage around `end` (including friendly AoE; skips walls, destination, and attacker square)
+  // Splash damage around `end` (including friendly AoE; skips walls/holes, destination, and attacker square)
   if (activeAbility === 'ignite') {
     const splashDamage = Math.floor(attacker.attack / 2);
 
@@ -107,7 +122,7 @@ export function executeMove(board, start, end, activeAbility = null) {
         if (r === attackerPos.row && c === attackerPos.col) continue;
 
         const victim = newBoard[r][c];
-        if (victim && victim.type !== 'wall') {
+        if (victim && victim.type !== 'wall' && victim.type !== 'hole') {
           victim.hp -= splashDamage;
           if (victim.hp <= 0) {
             newBoard[r][c] = null;
