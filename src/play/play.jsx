@@ -804,10 +804,11 @@ export function Play() {
   };
 
   const visibilityGrid = fogOfWarEnabled ? computeWhiteVisibility(board) : null;
-  const bombStateIndex = Math.min(
+  const rawBombIndex = Math.min(
     BOMB_STATES.length - 1,
     Math.max(0, Math.floor(zoneProgress * BOMB_STATES.length))
   );
+  const bombStateIndex = BOMB_STATES.length - 1 - rawBombIndex;
 
   return (
     <main className="main-content play-layout">
@@ -916,17 +917,17 @@ export function Play() {
                 })
               )}
 
-              {/* 10-State Bomb Overlay along the bottom of the board */}
+              {/* 10-State Bomb Overlay half on / half off the bottom of the board */}
               {zoneIntervalSec && zoneIntervalSec > 0 && (
                 <img
                   src={BOMB_STATES[bombStateIndex]}
                   alt={`bomb state ${bombStateIndex + 1}`}
                   style={{
                     position: 'absolute',
-                    bottom: '4px',
+                    bottom: '-15px',
                     left: '4px',
                     maxWidth: 'calc(100% - 8px)',
-                    height: '28px',
+                    height: '31px',
                     width: 'auto',
                     pointerEvents: 'none',
                     zIndex: 12,
