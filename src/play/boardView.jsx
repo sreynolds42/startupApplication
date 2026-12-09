@@ -10,6 +10,7 @@ export function BoardView({
   zoneResetKey = 0,
   zoneTarget,
   setZoneTarget,
+  lastBombSquare = null,
   boardRef,
   selectedSquareRef,
   onZoneCollapse,
@@ -138,6 +139,34 @@ export function BoardView({
             }}
           />
         ))}
+
+        {lastBombSquare &&
+          explosions
+            .filter(
+              exp =>
+                exp.row === lastBombSquare.row && exp.col === lastBombSquare.col
+            )
+            .map(exp => (
+              <img
+                key={`bomb-${exp.id}`}
+                src={`/explosion.gif?v=bomb-${exp.id}`}
+                alt="bomb explosion"
+                style={{
+                  position: 'absolute',
+                  top: `${((lastBombSquare.row + 1) / 8) * 100}%`,
+                  left: `${(lastBombSquare.col / 8) * 100}%`,
+                  transform: 'translate(-20px, calc(-100% + 15px))',
+                  maxWidth: 'calc(14.375% - 8px)',
+                  height: '41px',
+                  width: 'auto',
+                  objectFit: 'contain',
+                  objectPosition: 'left bottom',
+                  pointerEvents: 'none',
+                  zIndex: 15,
+                  imageRendering: 'pixelated',
+                }}
+              />
+            ))}
       </div>
     </section>
   );
