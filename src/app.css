@@ -1006,3 +1006,13 @@ select:focus,
   background-color: #000000 !important;
   cursor: not-allowed;
 }
+
+.square.wall {
+  background-color: #000000 !important;
+  cursor: not-allowed;
+}
+
+.square.hole {
+  background-color: transparent !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
