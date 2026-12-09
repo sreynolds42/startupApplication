@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { gameNotifier } from './gameNotifier';
 import { executeMove } from './gameLogic';
 
 const baseStats = {
@@ -103,22 +104,21 @@ export function Play() {
   const [turn, setTurn] = useState('white');
   const [activeAbility, setActiveAbility] = useState('echo');
 
-  
   useEffect(() => {
-  window.dispatchEvent(
-    new CustomEvent('abilityChange', { detail: activeAbility })
-  );
-}, [activeAbility]);
+    window.dispatchEvent(
+      new CustomEvent('abilityChange', { detail: activeAbility })
+    );
+  }, [activeAbility]);
   
   // State to track active explosions: array of { id, row, col }
   const [explosions, setExplosions] = useState([]);
 
-  // Mock WebSocket Chat state
+  // WebSocket event feed state
   const [chatMessages, setChatMessages] = useState([
     { from: 'System', text: 'Connected to match lobby.' }
   ]);
 
-  // Ref for auto-scrolling only the chat feed box
+  // Ref for auto-scrolling only the feed box
   const feedContainerRef = useRef(null);
 
   useEffect(() => {
@@ -129,6 +129,25 @@ export function Play() {
 
   // reads the current user and gets their username, if not it's guest
   const username = localStorage.getItem('userName') || 'Guest';
+
+  const pushAndBroadcast = (from, text) => {
+    setChatMessages(prev => [...prev.slice(-4), { from, text }]);
+    gameNotifier.broadcast({ user: from, text });
+  };
+
+  // Listen for events from other connected clients
+  useEffect(() => {
+    const handleIncoming = (msg) => {
+      if (!msg?.text) return;
+      setChatMessages(prev => [
+        ...prev.slice(-4),
+        { from: msg.user || 'Peer', text: msg.text }
+      ]);
+    };
+
+    gameNotifier.addHandler(handleIncoming);
+    return () => gameNotifier.removeHandler(handleIncoming);
+  }, []);
 
   // this updates the stats of the players as stuff goes on via fetch to MongoDB backend
   const updatePlayerStats = async (damageDealt, pieceDestroyed = null) => {
@@ -182,29 +201,6 @@ export function Play() {
     loadBaselineLevel();
   }, []);
 
-  // websocket for chat and turn stuff, dummy data for now.
-  useEffect(() => {
-    const mockUsers = ['xXDarkMaster69420Xx', 'ChessSl@y3r99', 'Omega master'];
-    const mockQuotes = [
-      'You stand no chance!',
-      'I will destroy you',
-      '...!',
-      'My IQ is 150.'
-    ];
-
-    const interval = setInterval(() => {
-      const randomUser = mockUsers[Math.floor(Math.random() * mockUsers.length)];
-      const randomMsg = mockQuotes[Math.floor(Math.random() * mockQuotes.length)];
-      
-      setChatMessages(prev => [
-        ...prev.slice(-4), // keep last 5 messages
-        { from: randomUser, text: randomMsg }
-      ]);
-    }, 7000);
-
-    return () => clearInterval(interval);
-  }, []);
-
   // Helper to trigger explosions on specific squares
   const triggerExplosions = (coordsList) => {
     if (!coordsList || coordsList.length === 0) return;
@@ -248,13 +244,10 @@ export function Play() {
         setSelectedSquare(null);
         setActiveAbility('echo');
 
-        setChatMessages(prev => [
-          ...prev.slice(-4),
-          {
-            from: 'System',
-            text: `Loaded Daily Puzzle #${data.puzzle.id} (Rating: ${data.puzzle.rating})!`
-          }
-        ]);
+        pushAndBroadcast(
+          username,
+          `loaded Daily Puzzle #${data.puzzle.id} (Rating: ${data.puzzle.rating})!`
+        );
       } else {
         throw new Error('Puzzle did not contain a valid FEN position');
       }
@@ -351,7 +344,7 @@ export function Play() {
       triggerExplosions(destroyedCoords);
     }
 
-    // Build action log text for the chat feed
+    // Build action log text for the feed
     const attacker = board[start.row][start.col];
     const fromSquare = getSquareNotation(start.row, start.col);
     const toSquare = getSquareNotation(end.row, end.col);
@@ -365,10 +358,11 @@ export function Play() {
       actionLog = `${attacker.color} ${attacker.type} moved/attacked from ${fromSquare} to ${toSquare}.`;
     }
 
-    setChatMessages(prev => [
-      ...prev.slice(-4),
-      { from: 'System', text: actionLog }
-    ]);
+    if (destroyedCoords.length > 0) {
+      actionLog += ` (${destroyedCoords.length} piece${destroyedCoords.length > 1 ? 's' : ''} destroyed)`;
+    }
+
+    pushAndBroadcast(username, actionLog);
 
     setBoard(newBoard);
     setSelectedSquare(null);
@@ -488,7 +482,7 @@ export function Play() {
         </button>
       </div>
 
-      {/* Dynamic WebSocket Chat Feed */}
+      {/* Live WebSocket Event Feed */}
       <section className="card websocket-card">
         <div className="feed-box text-start small" ref={feedContainerRef} style={{ overflowY: 'auto' }}>
           {chatMessages.map((msg, index) => (
