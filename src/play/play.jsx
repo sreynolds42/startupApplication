@@ -54,6 +54,11 @@ export function Play() {
   const selectedSquareRef = useRef(selectedSquare);
   selectedSquareRef.current = selectedSquare;
 
+  const currentLevelRef = useRef(currentLevel);
+  currentLevelRef.current = currentLevel;
+
+  const isResettingRef = useRef(false);
+
   const feedContainerRef = useRef(null);
   const username = localStorage.getItem('userName') || 'Guest';
 
@@ -212,7 +217,9 @@ export function Play() {
     const handleStorageSync = (event) => {
       if (event.key !== STORAGE_KEY) return;
       if (!event.newValue) {
-        loadBaselineLevel(false);
+        if (!isResettingRef.current) {
+          loadBaselineLevel(false);
+        }
         return;
       }
       try {
@@ -239,29 +246,38 @@ export function Play() {
   }, [loadBaselineLevel, savedState]);
 
   const handleResetLevel = useCallback(async () => {
+    isResettingRef.current = true;
     localStorage.removeItem(STORAGE_KEY);
     setError(null);
 
-    if (puzzleData?.puzzle?.fen) {
-      const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(puzzleData.puzzle.fen);
-      setBoard(puzzleBoard);
-      setFogOfWarEnabled(false);
-      setZoneIntervalSec(null);
-      setTurn(puzzleTurn);
-      setSelectedSquare(null);
-      setActiveAbility('echo');
-      setZoneResetKey(k => k + 1);
-      pushAndBroadcast(username, `reset Daily Puzzle #${puzzleData.puzzle.id}.`);
-    } else if (currentLevel && currentLevel !== '0-0') {
-      await loadLevel(currentLevel);
-      setZoneResetKey(k => k + 1);
-      pushAndBroadcast(username, `reset Level ${currentLevel}.`);
-    } else {
-      await loadBaselineLevel(false);
-      setZoneResetKey(k => k + 1);
-      pushAndBroadcast(username, 'reset the level.');
+    try {
+      const activeLevel = currentLevelRef.current;
+
+      if (puzzleData?.puzzle?.fen) {
+        const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(puzzleData.puzzle.fen);
+        setBoard(puzzleBoard);
+        setFogOfWarEnabled(false);
+        setZoneIntervalSec(null);
+        setTurn(puzzleTurn);
+        setSelectedSquare(null);
+        setActiveAbility('echo');
+        setZoneResetKey(k => k + 1);
+        pushAndBroadcast(username, `reset Daily Puzzle #${puzzleData.puzzle.id}.`);
+      } else if (activeLevel && activeLevel !== '0-0') {
+        await loadLevel(activeLevel);
+        setZoneResetKey(k => k + 1);
+        pushAndBroadcast(username, `reset Level ${activeLevel}.`);
+      } else {
+        await loadBaselineLevel(false);
+        setZoneResetKey(k => k + 1);
+        pushAndBroadcast(username, 'reset the level.');
+      }
+    } finally {
+      setTimeout(() => {
+        isResettingRef.current = false;
+      }, 0);
     }
-  }, [puzzleData, currentLevel, loadLevel, loadBaselineLevel, pushAndBroadcast, username]);
+  }, [puzzleData, loadLevel, loadBaselineLevel, pushAndBroadcast, username]);
 
   const triggerExplosions = useCallback((coordsList) => {
     if (!coordsList || coordsList.length === 0) return;
@@ -291,11 +307,12 @@ export function Play() {
     if (hadBlackKing && !hasBlackKingAfter) {
       await updatePlayerStats(0, null, { kingTaken: true });
 
-      const currentIndex = LEVELS.indexOf(currentLevel);
+      const activeLevel = currentLevelRef.current;
+      const currentIndex = LEVELS.indexOf(activeLevel);
       const nextLevel =
         currentIndex !== -1 && currentIndex < LEVELS.length - 1
           ? LEVELS[currentIndex + 1]
-          : currentLevel === '0-0' && LEVELS.length > 0
+          : activeLevel === '0-0' && LEVELS.length > 0
             ? LEVELS[0]
             : null;
 
@@ -306,7 +323,7 @@ export function Play() {
         pushAndBroadcast('System', 'Black king defeated! All stages cleared.');
       }
     }
-  }, [currentLevel, handleResetLevel, loadLevel, pushAndBroadcast, updatePlayerStats]);
+  }, [handleResetLevel, loadLevel, pushAndBroadcast, updatePlayerStats]);
 
   const handleZoneCollapse = useCallback(async ({ row, col, killedPiece, prevBoard, nextBoard }) => {
     if (selectedSquareRef.current === null && selectedSquare?.row === row && selectedSquare?.col === col) {
