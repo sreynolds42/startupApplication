@@ -876,3 +876,51 @@ select:focus,
     min-width: 0;
   }
 }
+
+.stage-select-panel {
+  width: 100%;
+  max-width: 400px;
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  padding: 6px;
+  background-color: #000000;
+  border: 2px inset #ffffff;
+}
+
+/* Windows 95 style buttons inside Stage Select */
+.stage-select-panel .win95-btn {
+  font-family: 'Press Start 2P', monospace !important;
+  background-color: #c0c0c0 !important;
+  color: #000000 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-size: 0.6rem !important;
+  padding: 6px 4px !important;
+}
+
+.stage-select-panel .win95-btn:active:not(:disabled),
+.stage-select-panel .win95-btn.is-active {
+  background-color: #dfdfdf !important;
+  border-top: 2px solid #404040 !important;
+  border-left: 2px solid #404040 !important;
+  border-right: 2px solid #ffffff !important;
+  border-bottom: 2px solid #ffffff !important;
+}
+
+@media (min-width: 992px) {
+  .stage-select-panel {
+    width: 280px;
+    max-width: 280px;
+    justify-self: start;
+  }
+}
