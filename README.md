@@ -149,5 +149,5 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Backend listens for WebSocket connection** - Added peer proxy to handle connections
 - [x] **Frontend makes WebSocket connection** - Made gamenotifier to open websocket connection
 - [x] **Data sent over WebSocket connection** - Removed placeholder chat in favor of broadcasting moves
-- [x] **WebSocket data displayed** - 
+- [x] **WebSocket data displayed** - Displays moves and by who
 - [x] **Application is fully functional** - The app fully does what it's meant to do
