@@ -147,9 +147,10 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1rem 8.5rem 1rem;
   width: 100%;
   max-width: 100vw;
+  min-width: 0;
   color: #000000;
 }
 
@@ -232,15 +233,17 @@ select:focus,
   display: flex;
   justify-content: center;
   padding: 0.5rem 0;
+  flex: 0 0 auto;
 }
 
 .chess-board {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
-  width: 100%;
-  max-width: min(85vw, 400px);
-  aspect-ratio: 1 / 1;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: min(85vw, 400px);
+  height: min(85vw, 400px);
+  flex: 0 0 auto;
+  gap: 0;
   border: 4px ridge #ffffff;
   background-color: transparent;
 }
@@ -250,8 +253,10 @@ select:focus,
   justify-content: center;
   align-items: center;
   text-align: center;
-  font-size: clamp(1.5rem, 7vw, 3rem);
+  line-height: 1;
+  font-size: clamp(1.35rem, 6.2vw, 2.75rem);
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -272,7 +277,24 @@ select:focus,
 
 .square.hole {
   background-color: transparent !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  box-shadow: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.square.hole.hole-top {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.square.hole.hole-bottom {
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.square.hole.hole-left {
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.25);
+}
+
+.square.hole.hole-right {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.25);
 }
 
 .btn-echo,
@@ -333,6 +355,12 @@ select:focus,
   align-items: center;
   gap: 1rem;
   width: 100%;
+  min-width: 0;
+}
+
+.play-middle-col {
+  width: 100%;
+  min-width: 0;
 }
 
 .play-spacer {
@@ -342,6 +370,8 @@ select:focus,
 .stage-select-panel {
   width: 100%;
   max-width: 400px;
+  margin-bottom: 1.5rem;
+  min-width: 0;
 }
 
 .stage-grid {
@@ -377,6 +407,16 @@ select:focus,
   border-bottom: 2px solid #ffffff !important;
 }
 
+@media (max-width: 991px) {
+  .main-content {
+    padding-bottom: 9.5rem;
+  }
+
+  .stage-select-panel {
+    margin-bottom: 2rem;
+  }
+}
+
 @media (min-width: 992px) {
   .play-stage-wrap {
     display: grid;
@@ -400,6 +440,7 @@ select:focus,
     width: 280px;
     max-width: 280px;
     justify-self: start;
+    margin-bottom: 0;
   }
 }
 
@@ -711,36 +752,4 @@ select:focus,
   animation: blink 0.8s infinite;
   color: #ff0000;
   font-weight: bold;
-}
-
-.chess-board {
-  gap: 0;
-}
-
-.square.hole {
-  background-color: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.square.hole.hole-top {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-
-.square.hole.hole-bottom {
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25);
-}
-
-.square.hole.hole-left {
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.25);
-}
-
-.square.hole.hole-right {
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.25);
-}
-
-.square.hole {
-  background-color: transparent !important;
-  box-shadow: none !important;
-  border: 1px solid rgba(255, 255, 255, 0.25);
 }
