@@ -79,15 +79,15 @@ const parseTextLevel = (textLayout) => {
           maxHp: 1,
           attack: 0,
         };
-        } else if (char === 'O' || char === 'o') {
-            newBoard[rowIndex][colIndex] = {
-              type: 'hole',
-              symbol: '',
-              color: 'hole',
-              hp: 1,
-              maxHp: 1,
-              attack: 0,
-            };
+      } else if (char === 'O' || char === 'o') {
+        newBoard[rowIndex][colIndex] = {
+          type: 'hole',
+          symbol: '',
+          color: 'hole',
+          hp: 1,
+          maxHp: 1,
+          attack: 0,
+        };
       } else if (pieceMap[char]) {
         const info = pieceMap[char];
         const stats = baseStats[info.type];
@@ -395,7 +395,7 @@ export function Play() {
     if (clickedPiece?.type === 'wall') return;
 
     if (!selectedSquare) {
-      if (clickedPiece && clickedPiece.color === turn) {
+      if (clickedPiece && clickedPiece.type !== 'hole' && clickedPiece.color === turn) {
         setSelectedSquare({ row: rowIndex, col: colIndex });
       }
       return;
@@ -406,7 +406,7 @@ export function Play() {
       return;
     }
 
-    if (clickedPiece && clickedPiece.color === turn) {
+    if (clickedPiece && clickedPiece.type !== 'hole' && clickedPiece.color === turn) {
       setSelectedSquare({ row: rowIndex, col: colIndex });
       return;
     }
@@ -437,19 +437,20 @@ export function Play() {
     if (
       targetPieceBefore &&
       targetPieceBefore.type !== 'wall' &&
+      targetPieceBefore.type !== 'hole' &&
       targetPieceBefore.color !== startPiece.color
     ) {
       destroyedCoords.push({ row: end.row, col: end.col });
       updatePlayerStats(targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5, targetPieceBefore);
     }
 
-    // 2. Scan the rest of the board for HP drops (<= 0) or AoE wipes
+    // 2. Scan the rest of the board for HP drops (<= 0), AoE wipes, or hole deaths
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const oldPiece = board[r][c];
         const newPiece = newBoard[r][c];
 
-        if (!oldPiece || oldPiece.type === 'wall') continue;
+        if (!oldPiece || oldPiece.type === 'wall' || oldPiece.type === 'hole') continue;
 
         const isStartingSquare = (r === start.row && c === start.col);
         const isDestinationSquare = (r === end.row && c === end.col);
@@ -461,7 +462,7 @@ export function Play() {
             destroyedCoords.push({ row: r, col: c });
             updatePlayerStats(oldPiece.hp, oldPiece);
           }
-        } else if (!newPiece && !isStartingSquare) {
+        } else if ((!newPiece || newPiece.type === 'hole') && !isStartingSquare) {
           if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
             destroyedCoords.push({ row: r, col: c });
             updatePlayerStats(oldPiece.hp, oldPiece);
@@ -519,17 +520,19 @@ export function Play() {
               {board.map((rowArr, rowIndex) =>
                 rowArr.map((cell, colIndex) => {
                   const isWall = cell?.type === 'wall';
+                  const isHole = cell?.type === 'hole';
+                  const hasPiece = cell && !isWall && !isHole;
                   const isDark = (rowIndex + colIndex) % 2 === 1;
                   const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
 
                   return (
                     <div
                       key={`${rowIndex}-${colIndex}`}
-                      className={`square ${isWall ? 'wall' : isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
+                      className={`square ${isWall ? 'wall' : isHole ? 'hole' : isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
                       onClick={() => handleSquareClick(rowIndex, colIndex)}
                       style={{ position: 'relative', cursor: isWall ? 'not-allowed' : 'pointer' }}
                     >
-                      {cell && !isWall && (
+                      {hasPiece && (
                         <>
                           <span>{cell.symbol}</span>
                           {/* Health Bar Overlay */}
