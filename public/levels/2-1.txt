@@ -1,7 +1,7 @@
 r n b k q b n r
 p p p p p p p p
 . . . . . . . .
-. . . . . # . .
+. # # # # # # .
 . . . . . . . .
 . . . . . . . .
 P P P P P P P P
