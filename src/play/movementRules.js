@@ -1,15 +1,19 @@
-// src/movementRules.js
+const inBounds = (row, col) => row >= 0 && row < 8 && col >= 0 && col < 8;
 
 // Checks if a path is clear horizontally, vertically, or diagonally (for Rook, Bishop, Queen)
 export function isPathClear(board, start, end) {
+  if (!inBounds(start.row, start.col) || !inBounds(end.row, end.col)) {
+    return false;
+  }
+
   const rowStep = Math.sign(end.row - start.row);
   const colStep = Math.sign(end.col - start.col);
-  
+
   let currRow = start.row + rowStep;
   let currCol = start.col + colStep;
 
   while (currRow !== end.row || currCol !== end.col) {
-    if (board[currRow][currCol] !== null) {
+    if (!inBounds(currRow, currCol) || board[currRow][currCol] !== null) {
       return false; // Path is blocked by another piece
     }
     currRow += rowStep;
@@ -20,10 +24,17 @@ export function isPathClear(board, start, end) {
 
 // Validates piece-specific movement rules
 export function isValidPieceMove(board, start, end, piece) {
+  if (!board || !start || !end || !piece) return false;
+  if (!inBounds(start.row, start.col) || !inBounds(end.row, end.col)) return false;
+
   const rowDiff = end.row - start.row;
   const colDiff = end.col - start.col;
   const absRow = Math.abs(rowDiff);
   const absCol = Math.abs(colDiff);
+
+  if (absRow === 0 && absCol === 0) return false;
+
+  const target = board[end.row][end.col];
 
   switch (piece.type) {
     case 'pawn': {
@@ -32,15 +43,21 @@ export function isValidPieceMove(board, start, end, piece) {
       const startRow = piece.color === 'white' ? 6 : 1;
 
       // Regular 1-step move forward
-      if (colDiff === 0 && rowDiff === direction && board[end.row][end.col] === null) {
+      if (colDiff === 0 && rowDiff === direction && target === null) {
         return true;
       }
       // Initial 2-step move forward
-      if (colDiff === 0 && rowDiff === direction * 2 && start.row === startRow && board[start.row + direction][start.col] === null && board[end.row][end.col] === null) {
+      if (
+        colDiff === 0 &&
+        rowDiff === direction * 2 &&
+        start.row === startRow &&
+        board[start.row + direction][start.col] === null &&
+        target === null
+      ) {
         return true;
       }
-      // Diagonal capture
-      if (absCol === 1 && rowDiff === direction && board[end.row][end.col] !== null) {
+      // Diagonal capture (enemy piece only)
+      if (absCol === 1 && rowDiff === direction && target !== null && target.color !== piece.color) {
         return true;
       }
       return false;
