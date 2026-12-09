@@ -29,6 +29,11 @@ const pieceMap = {
   K: { type: 'king', symbol: '♔', color: 'white' },
 };
 
+const DIRECTIONS = [
+  [-1, 0], [1, 0], [0, -1], [0, 1],
+  [-1, -1], [-1, 1], [1, -1], [1, 1],
+];
+
 // this function is for the lichess API that turns the string they give into the array to update the board
 const parseFenToBoard = (fen) => {
   const newBoard = Array(8).fill(null).map(() => Array(8).fill(null));
@@ -59,17 +64,19 @@ const parseFenToBoard = (fen) => {
   return { board: newBoard, turn: activeColor === 'w' ? 'white' : 'black' };
 };
 
-// Parses a custom text grid string into the board array
+// Parses an 8x8 text grid plus optional trailing flags (e.g. `f` under the board for Fog of War)
 const parseTextLevel = (textLayout) => {
   const newBoard = Array(8).fill(null).map(() => Array(8).fill(null));
-  const lines = textLayout.trim().split('\n').map(line => line.trim()).filter(Boolean);
+  const lines = textLayout
+    .trim()
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean);
 
-  lines.forEach((rowStr, rowIndex) => {
-    if (rowIndex > 7) return;
+  lines.slice(0, 8).forEach((rowStr, rowIndex) => {
     const chars = rowStr.split(/\s+/);
 
-    chars.forEach((char, colIndex) => {
-      if (colIndex > 7) return;
+    chars.slice(0, 8).forEach((char, colIndex) => {
       if (char === '#') {
         newBoard[rowIndex][colIndex] = {
           type: 'wall',
@@ -103,7 +110,14 @@ const parseTextLevel = (textLayout) => {
     });
   });
 
-  return newBoard;
+  const flagTokens = lines
+    .slice(8)
+    .flatMap(line => line.split(/\s+/))
+    .map(token => token.toLowerCase());
+
+  const fogOfWar = flagTokens.includes('f');
+
+  return { board: newBoard, fogOfWar };
 };
 
 const isKingAlive = (grid, color) => {
@@ -116,6 +130,47 @@ const isKingAlive = (grid, color) => {
     }
   }
   return false;
+};
+
+// Computes an 8x8 visibility grid from White's pieces:
+// - 2-square radius around each white piece
+// - Straight-line rays (8 directions) until blocked by a wall or enemy piece
+const computeWhiteVisibility = (grid) => {
+  const visible = Array(8).fill(null).map(() => Array(8).fill(false));
+
+  for (let pr = 0; pr < 8; pr++) {
+    for (let pc = 0; pc < 8; pc++) {
+      const piece = grid[pr]?.[pc];
+      if (!piece || piece.color !== 'white' || piece.type === 'wall' || piece.type === 'hole') {
+        continue;
+      }
+
+      // 2-square radius around the piece
+      for (let r = Math.max(0, pr - 2); r <= Math.min(7, pr + 2); r++) {
+        for (let c = Math.max(0, pc - 2); c <= Math.min(7, pc + 2); c++) {
+          visible[r][c] = true;
+        }
+      }
+
+      // Straight lines in all 8 directions until hitting a wall or enemy
+      for (const [dr, dc] of DIRECTIONS) {
+        let r = pr + dr;
+        let c = pc + dc;
+
+        while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+          visible[r][c] = true;
+          const occupant = grid[r][c];
+          if (occupant && (occupant.type === 'wall' || occupant.color === 'black')) {
+            break;
+          }
+          r += dr;
+          c += dc;
+        }
+      }
+    }
+  }
+
+  return visible;
 };
 
 // translate array positions to chess notation
@@ -150,6 +205,9 @@ export function Play() {
   const [turn, setTurn] = useState(savedState?.turn || 'white');
   const [activeAbility, setActiveAbility] = useState(savedState?.activeAbility || 'echo');
   const [currentLevel, setCurrentLevel] = useState(savedState?.currentLevel || '0-0');
+  const [fogOfWarEnabled, setFogOfWarEnabled] = useState(
+    Boolean(savedState?.fogOfWarEnabled)
+  );
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
 
   useEffect(() => {
@@ -164,12 +222,19 @@ export function Play() {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ board, turn, activeAbility, puzzleData, currentLevel })
+        JSON.stringify({
+          board,
+          turn,
+          activeAbility,
+          puzzleData,
+          currentLevel,
+          fogOfWarEnabled,
+        })
       );
     } catch {
       // ignore storage errors
     }
-  }, [board, turn, activeAbility, puzzleData, currentLevel, hasInitialized]);
+  }, [board, turn, activeAbility, puzzleData, currentLevel, fogOfWarEnabled, hasInitialized]);
 
   // Sync progress across open tabs
   useEffect(() => {
@@ -188,6 +253,9 @@ export function Play() {
         if (next.activeAbility) setActiveAbility(next.activeAbility);
         setPuzzleData(next.puzzleData || null);
         if (next.currentLevel) setCurrentLevel(next.currentLevel);
+        if (typeof next.fogOfWarEnabled === 'boolean') {
+          setFogOfWarEnabled(next.fogOfWarEnabled);
+        }
         setSelectedSquare(null);
         setHasInitialized(true);
       } catch {
@@ -279,7 +347,9 @@ export function Play() {
         throw new Error('Failed to load baseline level');
       }
       const textData = await response.text();
-      setBoard(parseTextLevel(textData));
+      const { board: parsedBoard, fogOfWar } = parseTextLevel(textData);
+      setBoard(parsedBoard);
+      setFogOfWarEnabled(fogOfWar);
       setTurn('white');
       setSelectedSquare(null);
       setActiveAbility('echo');
@@ -301,7 +371,9 @@ export function Play() {
         throw new Error(`Failed to load level ${levelId}`);
       }
       const textData = await response.text();
-      setBoard(parseTextLevel(textData));
+      const { board: parsedBoard, fogOfWar } = parseTextLevel(textData);
+      setBoard(parsedBoard);
+      setFogOfWarEnabled(fogOfWar);
       setTurn('white');
       setSelectedSquare(null);
       setActiveAbility('echo');
@@ -331,6 +403,7 @@ export function Play() {
     if (puzzleData?.puzzle?.fen) {
       const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(puzzleData.puzzle.fen);
       setBoard(puzzleBoard);
+      setFogOfWarEnabled(false);
       setTurn(puzzleTurn);
       setSelectedSquare(null);
       setActiveAbility('echo');
@@ -402,6 +475,7 @@ export function Play() {
           parseFenToBoard(data.puzzle.fen);
 
         setBoard(puzzleBoard);
+        setFogOfWarEnabled(false);
         setTurn(puzzleTurn);
         setSelectedSquare(null);
         setActiveAbility('echo');
@@ -558,6 +632,8 @@ export function Play() {
     }
   };
 
+  const visibilityGrid = fogOfWarEnabled ? computeWhiteVisibility(board) : null;
+
   return (
     <main className="main-content play-layout">
       <div className="play-stage-wrap">
@@ -578,7 +654,16 @@ export function Play() {
                 rowArr.map((cell, colIndex) => {
                   const isWall = cell?.type === 'wall';
                   const isHole = cell?.type === 'hole';
-                  const hasPiece = cell && !isWall && !isHole;
+                  const isSquareVisible = !fogOfWarEnabled || Boolean(visibilityGrid?.[rowIndex]?.[colIndex]);
+                  const isEnemyHidden = Boolean(
+                    fogOfWarEnabled &&
+                    cell &&
+                    !isWall &&
+                    !isHole &&
+                    cell.color === 'black' &&
+                    !isSquareVisible
+                  );
+                  const hasPiece = Boolean(cell && !isWall && !isHole && !isEnemyHidden);
                   const isDark = (rowIndex + colIndex) % 2 === 1;
                   const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
 
@@ -591,6 +676,11 @@ export function Play() {
                       }
                     : {};
 
+                  const fogOverlayStyle =
+                    fogOfWarEnabled && !isSquareVisible && !isHole
+                      ? { filter: 'brightness(0.45)' }
+                      : {};
+
                   return (
                     <div
                       key={`${rowIndex}-${colIndex}`}
@@ -600,6 +690,7 @@ export function Play() {
                         position: 'relative',
                         cursor: isWall ? 'not-allowed' : 'pointer',
                         ...holeBorders,
+                        ...fogOverlayStyle,
                       }}
                     >
                       {hasPiece && (
