@@ -1,9 +1,9 @@
-# # # # # # # #
-# # . k c . # #
-# # O . . O # #
-# # . c p . # #
-# # . C C . # #
-# # O R Q O # #
-# # . . K . # #
-# # # # # # # #
-z 4 f
+O O O O O O O O
+O O O O O O O O
+O O O . k . O O
+O O O c p . O O
+O O O C C . O O
+O O O R Q . O O
+O O O . K . O O
+O O O O O O O O
+z 0.25 f

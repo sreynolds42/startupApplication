@@ -1,9 +1,9 @@
-# . . k . . . #
-# . O . O . . #
+O O O O O O O O
+O . . k . . . O
+O . O . O . . O
 . . . p c . . .
 . . O . . O . .
 . . . C C . . .
-. . # R N # . .
-# . . . K . . #
-# . . . . . . #
-z 7
+O . R N . . . O
+O O O . K O O O
+z 1
