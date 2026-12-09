@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { gameNotifier } from './gameNotifier';
 import { executeMove } from './gameLogic';
 
+const STORAGE_KEY = 'echoIgnitionGameState';
+
 const baseStats = {
   pawn:   { hp: 5, maxHp: 5, attack: 3 },
   knight: { hp: 15, maxHp: 15, attack: 15 },
@@ -92,23 +94,77 @@ const getSquareNotation = (row, col) => {
   return `${files[col]}${ranks[row]}`;
 };
 
+const getSavedState = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export function Play() {
+  const savedState = useRef(getSavedState()).current;
+
   // state manager for the daily puzzle API
-  const [puzzleData, setPuzzleData] = useState(null);
+  const [puzzleData, setPuzzleData] = useState(savedState?.puzzleData || null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   // game state stuff
-  const [board, setBoard] = useState(Array(8).fill(null).map(() => Array(8).fill(null)));
+  const [board, setBoard] = useState(
+    savedState?.board || Array(8).fill(null).map(() => Array(8).fill(null))
+  );
   const [selectedSquare, setSelectedSquare] = useState(null);
-  const [turn, setTurn] = useState('white');
-  const [activeAbility, setActiveAbility] = useState('echo');
+  const [turn, setTurn] = useState(savedState?.turn || 'white');
+  const [activeAbility, setActiveAbility] = useState(savedState?.activeAbility || 'echo');
+  const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
 
   useEffect(() => {
     window.dispatchEvent(
       new CustomEvent('abilityChange', { detail: activeAbility })
     );
   }, [activeAbility]);
+
+  // Save current progress to localStorage whenever game state updates
+  useEffect(() => {
+    if (!hasInitialized) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ board, turn, activeAbility, puzzleData })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [board, turn, activeAbility, puzzleData, hasInitialized]);
+
+  // Sync progress across open tabs
+  useEffect(() => {
+    const handleStorageSync = (event) => {
+      if (event.key !== STORAGE_KEY) return;
+
+      if (!event.newValue) {
+        loadBaselineLevel();
+        return;
+      }
+
+      try {
+        const next = JSON.parse(event.newValue);
+        if (next.board) setBoard(next.board);
+        if (next.turn) setTurn(next.turn);
+        if (next.activeAbility) setActiveAbility(next.activeAbility);
+        setPuzzleData(next.puzzleData || null);
+        setSelectedSquare(null);
+        setHasInitialized(true);
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
   
   // State to track active explosions: array of { id, row, col }
   const [explosions, setExplosions] = useState([]);
@@ -183,23 +239,47 @@ export function Play() {
     }
   };
 
-  // Load baseline level from levels/0-0.txt on mount
-  useEffect(() => {
-    const loadBaselineLevel = async () => {
-      try {
-        const response = await fetch('/levels/0-0.txt');
-        if (!response.ok) {
-          throw new Error('Failed to load baseline level');
-        }
-        const textData = await response.text();
-        setBoard(parseTextLevel(textData));
-      } catch (err) {
-        setError(err.message);
+  const loadBaselineLevel = async () => {
+    try {
+      const response = await fetch('/levels/0-0.txt');
+      if (!response.ok) {
+        throw new Error('Failed to load baseline level');
       }
-    };
+      const textData = await response.text();
+      setBoard(parseTextLevel(textData));
+      setTurn('white');
+      setSelectedSquare(null);
+      setActiveAbility('echo');
+      setPuzzleData(null);
+      setHasInitialized(true);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
-    loadBaselineLevel();
+  // Load baseline level from levels/0-0.txt on mount if no saved session exists
+  useEffect(() => {
+    if (!savedState?.board) {
+      loadBaselineLevel();
+    }
   }, []);
+
+  const handleResetLevel = async () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setError(null);
+
+    if (puzzleData?.puzzle?.fen) {
+      const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(puzzleData.puzzle.fen);
+      setBoard(puzzleBoard);
+      setTurn(puzzleTurn);
+      setSelectedSquare(null);
+      setActiveAbility('echo');
+      pushAndBroadcast(username, `reset Daily Puzzle #${puzzleData.puzzle.id}.`);
+    } else {
+      await loadBaselineLevel();
+      pushAndBroadcast(username, 'reset the level.');
+    }
+  };
 
   // Helper to trigger explosions on specific squares
   const triggerExplosions = (coordsList) => {
@@ -243,6 +323,7 @@ export function Play() {
         setTurn(puzzleTurn);
         setSelectedSquare(null);
         setActiveAbility('echo');
+        setHasInitialized(true);
 
         pushAndBroadcast(
           username,
@@ -491,6 +572,13 @@ export function Play() {
             </p>
           ))}
         </div>
+        <button
+          type="button"
+          className="btn btn-sm btn-secondary fw-bold mt-2 w-100"
+          onClick={handleResetLevel}
+        >
+          Reset
+        </button>
       </section>
     </main>
   );
