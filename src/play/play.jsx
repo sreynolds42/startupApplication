@@ -106,12 +106,21 @@ export function Play() {
     return () => gameNotifier.removeHandler(handleIncoming);
   }, []);
 
-  const updatePlayerStats = useCallback(async (
-    damageDealt,
-    pieceDestroyed = null,
-    { abilityUsed = null, kingTaken = false } = {}
-  ) => {
+  const updatePlayerStats = useCallback(async ({
+    damageDealt = 0,
+    destroyedBlackPieces = [],
+    abilityUsed = null,
+    kingTaken = false,
+  }) => {
     if (username === 'Guest') return;
+    const hasChanges =
+      damageDealt > 0 ||
+      destroyedBlackPieces.length > 0 ||
+      abilityUsed === 'echo' ||
+      abilityUsed === 'ignite' ||
+      kingTaken;
+    if (!hasChanges) return;
+
     try {
       const res = await fetch('/api/stats');
       if (!res.ok) return;
@@ -131,10 +140,9 @@ export function Play() {
         existingStats.kingsTaken = (existingStats.kingsTaken || 0) + 1;
       }
 
-      if (pieceDestroyed && pieceDestroyed.color === 'black') {
-        existingStats.piecesDestroyed = (existingStats.piecesDestroyed || 0) + 1;
-        const pieceName =
-          pieceDestroyed.type.charAt(0).toUpperCase() + pieceDestroyed.type.slice(1);
+      if (destroyedBlackPieces.length > 0) {
+        existingStats.piecesDestroyed =
+          (existingStats.piecesDestroyed || 0) + destroyedBlackPieces.length;
         if (!existingStats.pieceKills) {
           existingStats.pieceKills = {
             Pawn: 0,
@@ -145,8 +153,11 @@ export function Play() {
             Queen: 0,
           };
         }
-        if (existingStats.pieceKills[pieceName] !== undefined) {
-          existingStats.pieceKills[pieceName] += 1;
+        for (const piece of destroyedBlackPieces) {
+          const pieceName = piece.type.charAt(0).toUpperCase() + piece.type.slice(1);
+          if (existingStats.pieceKills[pieceName] !== undefined) {
+            existingStats.pieceKills[pieceName] += 1;
+          }
         }
       }
 
@@ -292,7 +303,7 @@ export function Play() {
     }, 700);
   }, []);
 
-  const evaluateKingOutcome = useCallback(async (prevGrid, nextGrid) => {
+  const evaluateKingOutcome = useCallback(async (prevGrid, nextGrid, blackKingAlreadyCounted = false) => {
     const hadWhiteKing = isKingAlive(prevGrid, 'white');
     const hadBlackKing = isKingAlive(prevGrid, 'black');
     const hasWhiteKingAfter = isKingAlive(nextGrid, 'white');
@@ -305,7 +316,9 @@ export function Play() {
     }
 
     if (hadBlackKing && !hasBlackKingAfter) {
-      await updatePlayerStats(0, null, { kingTaken: true });
+      if (!blackKingAlreadyCounted) {
+        void updatePlayerStats({ kingTaken: true });
+      }
 
       const activeLevel = currentLevelRef.current;
       const currentIndex = LEVELS.indexOf(activeLevel);
@@ -330,17 +343,24 @@ export function Play() {
       setSelectedSquare(null);
     }
     const sq = getSquareNotation(row, col);
+    let blackKingCounted = false;
+
     if (killedPiece) {
       triggerExplosions([{ row, col }]);
       if (killedPiece.color === 'black') {
-        await updatePlayerStats(killedPiece.hp > 0 ? killedPiece.hp : 5, killedPiece);
+        blackKingCounted = killedPiece.type === 'king';
+        void updatePlayerStats({
+          damageDealt: killedPiece.hp > 0 ? killedPiece.hp : 5,
+          destroyedBlackPieces: [killedPiece],
+          kingTaken: blackKingCounted,
+        });
       }
       pushAndBroadcast('System', `Zone collapsed ${sq} — ${killedPiece.color} ${killedPiece.type} fell off the board!`);
     } else {
       pushAndBroadcast('System', `Zone collapsed ${sq} into a hole!`);
     }
     setBoard(nextBoard);
-    await evaluateKingOutcome(prevBoard, nextBoard);
+    await evaluateKingOutcome(prevBoard, nextBoard, blackKingCounted);
   }, [selectedSquare, triggerExplosions, updatePlayerStats, pushAndBroadcast, evaluateKingOutcome]);
 
   const fetchDailyPuzzle = async () => {
@@ -381,11 +401,13 @@ export function Play() {
 
     const destroyedCoords = [];
     const holeDeaths = [];
+    const destroyedBlackPieces = [];
+    let damageDealt = 0;
+    let blackKingCounted = false;
+
     const startPiece = currentBoard[start.row][start.col];
     const targetPieceBefore = currentBoard[end.row][end.col];
     const isWhiteMove = startPiece?.color === 'white';
-    const playerAbilityUsed = isWhiteMove ? abilityToUse : null;
-    let recordedAbility = false;
 
     if (targetPieceBefore?.type === 'hole' && startPiece && startPiece.type !== 'wall' && startPiece.type !== 'hole') {
       holeDeaths.push(startPiece);
@@ -399,12 +421,9 @@ export function Play() {
     ) {
       destroyedCoords.push({ row: end.row, col: end.col });
       if (isWhiteMove && targetPieceBefore.color === 'black') {
-        await updatePlayerStats(
-          targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5,
-          targetPieceBefore,
-          { abilityUsed: playerAbilityUsed }
-        );
-        recordedAbility = true;
+        damageDealt += targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5;
+        destroyedBlackPieces.push(targetPieceBefore);
+        if (targetPieceBefore.type === 'king') blackKingCounted = true;
       }
     }
 
@@ -420,20 +439,13 @@ export function Play() {
           if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
             destroyedCoords.push({ row: r, col: c });
             if (isWhiteMove && oldPiece.color === 'black') {
-              await updatePlayerStats(
-                oldPiece.hp,
-                oldPiece,
-                { abilityUsed: !recordedAbility ? playerAbilityUsed : null }
-              );
-              recordedAbility = true;
+              damageDealt += oldPiece.hp > 0 ? oldPiece.hp : 5;
+              destroyedBlackPieces.push(oldPiece);
+              if (oldPiece.type === 'king') blackKingCounted = true;
             }
           }
         }
       }
-    }
-
-    if (isWhiteMove && !recordedAbility && playerAbilityUsed) {
-      await updatePlayerStats(0, null, { abilityUsed: playerAbilityUsed });
     }
 
     if (destroyedCoords.length > 0) triggerExplosions(destroyedCoords);
@@ -451,6 +463,7 @@ export function Play() {
       actionLog += ` (${destroyedCoords.length} piece${destroyedCoords.length > 1 ? 's' : ''} destroyed)`;
     }
 
+    // Update UI immediately before sending background stats request
     pushAndBroadcast(username, actionLog);
     holeDeaths.forEach((deadPiece) => {
       pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
@@ -459,7 +472,17 @@ export function Play() {
     setBoard(newBoard);
     setSelectedSquare(null);
     setTurn(prev => (prev === 'white' ? 'black' : 'white'));
-    await evaluateKingOutcome(currentBoard, newBoard);
+
+    if (isWhiteMove) {
+      void updatePlayerStats({
+        damageDealt,
+        destroyedBlackPieces,
+        abilityUsed: abilityToUse,
+        kingTaken: blackKingCounted,
+      });
+    }
+
+    await evaluateKingOutcome(currentBoard, newBoard, blackKingCounted);
     return true;
   }, [evaluateKingOutcome, pushAndBroadcast, triggerExplosions, updatePlayerStats, username]);
 
