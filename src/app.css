@@ -1001,3 +1001,8 @@ select:focus,
     justify-self: start;
   }
 }
+
+.square.wall {
+  background-color: #000000 !important;
+  cursor: not-allowed;
+}
