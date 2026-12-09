@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { gameNotifier } from './gameNotifier';
 import { executeMove } from './gameLogic';
 
@@ -45,6 +45,8 @@ const createHoleCell = () => ({
 
 const isPieceCell = (cell) =>
   Boolean(cell && cell.type !== 'wall' && cell.type !== 'hole');
+
+const isHoleCell = (cell) => Boolean(cell && cell.type === 'hole');
 
 // this function is for the lichess API that turns the string they give into the array to update the board
 const parseFenToBoard = (fen) => {
@@ -151,30 +153,30 @@ const getRingCoords = (layer) => {
   return coords;
 };
 
-// Picks one square on the outermost available ring:
-// prioritizes non-piece squares first, falling back to piece squares if needed
+// 1. Pick the outermost layer that has a tile (non-hole)
+// 2. If there is a tile without a piece, pick a random tile without a piece
+// 3. If there is NOT a tile without a piece, pick a random tile on that layer
 const pickNextZoneSquare = (grid) => {
   for (let layer = 0; layer <= 3; layer++) {
     const ring = getRingCoords(layer);
-    const openCandidates = [];
-    const pieceCandidates = [];
+    const availableTiles = [];
+    const tilesWithoutPiece = [];
 
     for (const pos of ring) {
       const cell = grid[pos.row]?.[pos.col];
-      if (!cell || cell.type !== 'hole') {
-        if (isPieceCell(cell)) {
-          pieceCandidates.push(pos);
-        } else {
-          openCandidates.push(pos);
+      if (!isHoleCell(cell)) {
+        availableTiles.push(pos);
+        if (!isPieceCell(cell)) {
+          tilesWithoutPiece.push(pos);
         }
       }
     }
 
-    if (openCandidates.length > 0) {
-      return openCandidates[Math.floor(Math.random() * openCandidates.length)];
-    }
-    if (pieceCandidates.length > 0) {
-      return pieceCandidates[Math.floor(Math.random() * pieceCandidates.length)];
+    if (availableTiles.length > 0) {
+      if (tilesWithoutPiece.length > 0) {
+        return tilesWithoutPiece[Math.floor(Math.random() * tilesWithoutPiece.length)];
+      }
+      return availableTiles[Math.floor(Math.random() * availableTiles.length)];
     }
   }
 
@@ -272,7 +274,20 @@ export function Play() {
   const [zoneIntervalSec, setZoneIntervalSec] = useState(
     savedState?.zoneIntervalSec || null
   );
+  const [zoneTarget, setZoneTarget] = useState(null);
+  const [zoneProgress, setZoneProgress] = useState(0); // 0 = full fuse, 1 = about to collapse
+  const [zoneBurstPos, setZoneBurstPos] = useState(null);
+  const [flameLargeTick, setFlameLargeTick] = useState(true);
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
+
+  const boardRef = useRef(board);
+  boardRef.current = board;
+
+  const selectedSquareRef = useRef(selectedSquare);
+  selectedSquareRef.current = selectedSquare;
+
+  const zoneTargetRef = useRef(zoneTarget);
+  zoneTargetRef.current = zoneTarget;
 
   useEffect(() => {
     window.dispatchEvent(
@@ -353,10 +368,10 @@ export function Play() {
   // reads the current user and gets their username, if not it's guest
   const username = localStorage.getItem('userName') || 'Guest';
 
-  const pushAndBroadcast = (from, text) => {
+  const pushAndBroadcast = useCallback((from, text) => {
     setChatMessages(prev => [...prev.slice(-4), { from, text }]);
     gameNotifier.broadcast({ user: from, text });
-  };
+  }, []);
 
   // Listen for events from other connected clients
   useEffect(() => {
@@ -373,7 +388,7 @@ export function Play() {
   }, []);
 
   // this updates the stats of the players as stuff goes on via fetch to MongoDB backend
-  const updatePlayerStats = async (damageDealt, pieceDestroyed = null) => {
+  const updatePlayerStats = useCallback(async (damageDealt, pieceDestroyed = null) => {
     if (username === 'Guest') return; // only tracks for logged in players
 
     try {
@@ -404,7 +419,7 @@ export function Play() {
     } catch (err) {
       console.error('Failed to update player stats:', err);
     }
-  };
+  }, [username]);
 
   const loadBaselineLevel = async () => {
     try {
@@ -506,7 +521,7 @@ export function Play() {
   };
 
   // Helper to trigger explosions on specific squares
-  const triggerExplosions = (coordsList) => {
+  const triggerExplosions = useCallback((coordsList) => {
     if (!coordsList || coordsList.length === 0) return;
 
     const newExplosions = coordsList.map(c => ({
@@ -521,9 +536,9 @@ export function Play() {
     setTimeout(() => {
       setExplosions(prev => prev.filter(exp => !newExplosions.some(ne => ne.id === exp.id)));
     }, 700);
-  };
+  }, []);
 
-  const evaluateKingOutcome = async (prevGrid, nextGrid) => {
+  const evaluateKingOutcome = useCallback(async (prevGrid, nextGrid) => {
     const hadWhiteKing = isKingAlive(prevGrid, 'white');
     const hadBlackKing = isKingAlive(prevGrid, 'black');
     const hasWhiteKingAfter = isKingAlive(nextGrid, 'white');
@@ -535,24 +550,65 @@ export function Play() {
     } else if (hadBlackKing && !hasBlackKingAfter) {
       await advanceToNextLevel();
     }
-  };
+  }, [currentLevel, puzzleData, username, pushAndBroadcast]);
 
-  // Fortnite-style zone: every `zoneIntervalSec` seconds, turn a square on the
-  // outermost available ring into a hole (prioritizing non-piece squares, killing pieces if forced)
+  // WarioWare bomb + Fortnite zone collapse synced to `zoneIntervalSec`
   useEffect(() => {
-    if (!zoneIntervalSec || zoneIntervalSec <= 0) return;
+    if (!zoneIntervalSec || zoneIntervalSec <= 0) {
+      setZoneTarget(null);
+      setZoneProgress(0);
+      setZoneBurstPos(null);
+      return;
+    }
+
+    const initialTarget = pickNextZoneSquare(boardRef.current);
+    setZoneTarget(initialTarget);
+    setZoneProgress(0);
+
+    if (!initialTarget) return;
+
+    const durationMs = zoneIntervalSec * 1000;
+    let cycleStart = Date.now();
+    let lastFlameToggle = Date.now();
 
     const intervalId = setInterval(() => {
-      setBoard(prevBoard => {
-        const targetPos = pickNextZoneSquare(prevBoard);
-        if (!targetPos) return prevBoard;
+      const now = Date.now();
 
-        const { row, col } = targetPos;
-        const existingCell = prevBoard[row][col];
+      if (now - lastFlameToggle >= 120) {
+        lastFlameToggle = now;
+        setFlameLargeTick(prev => !prev);
+      }
+
+      const elapsed = now - cycleStart;
+      const ratio = Math.min(1, elapsed / durationMs);
+      setZoneProgress(ratio);
+
+      if (elapsed >= durationMs) {
+        cycleStart = now;
+        setZoneProgress(0);
+
+        const prevBoard = boardRef.current;
+        const target = zoneTargetRef.current || pickNextZoneSquare(prevBoard);
+        if (!target) {
+          setZoneTarget(null);
+          return;
+        }
+
+        const { row, col } = target;
+        const existingCell = prevBoard[row]?.[col];
+        if (isHoleCell(existingCell)) {
+          setZoneTarget(pickNextZoneSquare(prevBoard));
+          return;
+        }
+
         const killedPiece = isPieceCell(existingCell) ? existingCell : null;
-
         const nextBoard = prevBoard.map(r => r.map(c => (c ? { ...c } : null)));
         nextBoard[row][col] = createHoleCell();
+
+        setZoneBurstPos({ row, col });
+        setTimeout(() => {
+          setZoneBurstPos(curr => (curr?.row === row && curr?.col === col ? null : curr));
+        }, 450);
 
         const sq = getSquareNotation(row, col);
         if (killedPiece) {
@@ -564,20 +620,21 @@ export function Play() {
         }
 
         if (
-          selectedSquare &&
-          selectedSquare.row === row &&
-          selectedSquare.col === col
+          selectedSquareRef.current &&
+          selectedSquareRef.current.row === row &&
+          selectedSquareRef.current.col === col
         ) {
           setSelectedSquare(null);
         }
 
+        setBoard(nextBoard);
+        setZoneTarget(pickNextZoneSquare(nextBoard));
         evaluateKingOutcome(prevBoard, nextBoard);
-        return nextBoard;
-      });
-    }, zoneIntervalSec * 1000);
+      }
+    }, 50);
 
     return () => clearInterval(intervalId);
-  }, [zoneIntervalSec, selectedSquare]);
+  }, [zoneIntervalSec, triggerExplosions, updatePlayerStats, pushAndBroadcast, evaluateKingOutcome]);
 
   // this fetches the daily puzzle from lichess
   const fetchDailyPuzzle = async () => {
@@ -749,6 +806,19 @@ export function Play() {
   };
 
   const visibilityGrid = fogOfWarEnabled ? computeWhiteVisibility(board) : null;
+  const remainingSec = zoneIntervalSec ? Math.max(0, zoneIntervalSec * (1 - zoneProgress)) : 0;
+  const remainingFusePercent = Math.max(0, Math.min(100, (1 - zoneProgress) * 100));
+
+  let countdownImageSrc = null;
+  if (zoneIntervalSec && zoneIntervalSec > 0 && remainingSec <= 3 && remainingSec > 0) {
+    if (remainingSec > 2) {
+      countdownImageSrc = '/number_3_white.png';
+    } else if (remainingSec > 1) {
+      countdownImageSrc = '/number_2_yellow.png';
+    } else {
+      countdownImageSrc = '/number_1_red.png';
+    }
+  }
 
   return (
     <main className="main-content play-layout">
@@ -760,6 +830,90 @@ export function Play() {
             Player: <span className="highlight me-3">{username}</span>
             Turn: <span className="highlight">{turn.toUpperCase()}</span>
           </div>
+
+          {zoneIntervalSec && zoneIntervalSec > 0 && (
+            <div
+              className="w-100 my-1 px-2 py-1 d-flex align-items-center justify-content-between"
+              style={{
+                maxWidth: '400px',
+                backgroundColor: '#111118',
+                border: '2px solid #c0c0c0',
+                position: 'relative',
+                minHeight: '42px',
+              }}
+            >
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  maxWidth: '320px',
+                  height: '32px',
+                  overflow: 'hidden',
+                }}
+              >
+                <img
+                  src="/bomb_full_fuse.png"
+                  alt="WarioWare zone bomb"
+                  style={{
+                    height: '100%',
+                    width: 'auto',
+                    display: 'block',
+                    imageRendering: 'pixelated',
+                  }}
+                />
+                {/* Draining fuse bar aligned along the fuse section to the right of the bomb */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '4px',
+                    left: '34px',
+                    right: '8px',
+                    height: '14px',
+                    overflow: 'hidden',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: `${remainingFusePercent}%`,
+                      height: '100%',
+                      backgroundImage: 'url(/fuse.png)',
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'left center',
+                      imageRendering: 'pixelated',
+                    }}
+                  >
+                    <img
+                      src={flameLargeTick ? '/flame_large.png' : '/flame_small.png'}
+                      alt="fuse spark"
+                      style={{
+                        position: 'absolute',
+                        right: '-8px',
+                        top: '-4px',
+                        width: '18px',
+                        height: '18px',
+                        imageRendering: 'pixelated',
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {countdownImageSrc && (
+                <img
+                  src={countdownImageSrc}
+                  alt="zone countdown"
+                  style={{
+                    height: '28px',
+                    width: 'auto',
+                    marginLeft: '8px',
+                    imageRendering: 'pixelated',
+                  }}
+                />
+              )}
+            </div>
+          )}
 
           {error && <div className="alert alert-danger py-1 px-2 my-2 small">{error}</div>}
 
@@ -782,6 +936,14 @@ export function Play() {
                   const hasPiece = Boolean(cell && !isWall && !isHole && !isEnemyHidden);
                   const isDark = (rowIndex + colIndex) % 2 === 1;
                   const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
+                  const isZoneWarning = Boolean(
+                    zoneIntervalSec &&
+                    zoneIntervalSec > 0 &&
+                    zoneTarget &&
+                    zoneTarget.row === rowIndex &&
+                    zoneTarget.col === colIndex &&
+                    !isHole
+                  );
 
                   const holeBorders = isHole
                     ? {
@@ -797,6 +959,13 @@ export function Play() {
                       ? { filter: 'brightness(0.45)' }
                       : {};
 
+                  const zoneWarningStyle = isZoneWarning
+                    ? {
+                        backgroundColor: 'rgba(220, 20, 20, 0.8)',
+                        boxShadow: 'inset 0 0 0 2px #ff4d4d',
+                      }
+                    : {};
+
                   return (
                     <div
                       key={`${rowIndex}-${colIndex}`}
@@ -807,6 +976,7 @@ export function Play() {
                         cursor: isWall ? 'not-allowed' : 'pointer',
                         ...holeBorders,
                         ...fogOverlayStyle,
+                        ...zoneWarningStyle,
                       }}
                     >
                       {hasPiece && (
@@ -839,6 +1009,25 @@ export function Play() {
                     </div>
                   );
                 })
+              )}
+
+              {/* Zone Collapse Burst Overlay */}
+              {zoneBurstPos && (
+                <img
+                  src="/explosion.png"
+                  alt="zone collapse burst"
+                  style={{
+                    position: 'absolute',
+                    top: `${(zoneBurstPos.row / 8) * 100}%`,
+                    left: `${(zoneBurstPos.col / 8) * 100}%`,
+                    width: '12.5%',
+                    height: '12.5%',
+                    pointerEvents: 'none',
+                    zIndex: 11,
+                    objectFit: 'contain',
+                    imageRendering: 'pixelated',
+                  }}
+                />
               )}
 
               {/* Explosion GIF Overlays */}
