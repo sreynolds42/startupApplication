@@ -1,4 +1,3 @@
-// src/gameLogic.js
 import { isValidPieceMove } from './movementRules.js';
 
 const EMPTY_BOARD = Array(8).fill(null).map(() => Array(8).fill(null));

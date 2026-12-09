@@ -101,16 +101,35 @@ export function Play() {
     return () => gameNotifier.removeHandler(handleIncoming);
   }, []);
 
-  const updatePlayerStats = useCallback(async (damageDealt, pieceDestroyed = null) => {
+  const updatePlayerStats = useCallback(async (
+    damageDealt,
+    pieceDestroyed = null,
+    { abilityUsed = null, kingTaken = false } = {}
+  ) => {
     if (username === 'Guest') return;
     try {
       const res = await fetch('/api/stats');
       if (!res.ok) return;
       const existingStats = await res.json();
+
       existingStats.totalDamage = (existingStats.totalDamage || 0) + damageDealt;
+
+      if (abilityUsed === 'echo' || abilityUsed === 'ignite') {
+        if (!existingStats.abilityUses) {
+          existingStats.abilityUses = { echo: 0, ignite: 0 };
+        }
+        existingStats.abilityUses[abilityUsed] =
+          (existingStats.abilityUses[abilityUsed] || 0) + 1;
+      }
+
+      if (kingTaken) {
+        existingStats.kingsTaken = (existingStats.kingsTaken || 0) + 1;
+      }
+
       if (pieceDestroyed) {
         existingStats.piecesDestroyed = (existingStats.piecesDestroyed || 0) + 1;
-        const pieceName = pieceDestroyed.type.charAt(0).toUpperCase() + pieceDestroyed.type.slice(1);
+        const pieceName =
+          pieceDestroyed.type.charAt(0).toUpperCase() + pieceDestroyed.type.slice(1);
         if (!existingStats.pieceKills) {
           existingStats.pieceKills = {
             Pawn: 0,
@@ -125,6 +144,7 @@ export function Play() {
           existingStats.pieceKills[pieceName] += 1;
         }
       }
+
       await fetch('/api/stats', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -269,6 +289,8 @@ export function Play() {
     }
 
     if (hadBlackKing && !hasBlackKingAfter) {
+      await updatePlayerStats(0, null, { kingTaken: true });
+
       const currentIndex = LEVELS.indexOf(currentLevel);
       const nextLevel =
         currentIndex !== -1 && currentIndex < LEVELS.length - 1
@@ -284,7 +306,7 @@ export function Play() {
         pushAndBroadcast('System', 'Black king defeated! All stages cleared.');
       }
     }
-  }, [currentLevel, handleResetLevel, loadLevel, pushAndBroadcast]);
+  }, [currentLevel, handleResetLevel, loadLevel, pushAndBroadcast, updatePlayerStats]);
 
   const handleZoneCollapse = useCallback(async ({ row, col, killedPiece, prevBoard, nextBoard }) => {
     if (selectedSquareRef.current === null && selectedSquare?.row === row && selectedSquare?.col === col) {
@@ -342,14 +364,26 @@ export function Play() {
     const holeDeaths = [];
     const startPiece = currentBoard[start.row][start.col];
     const targetPieceBefore = currentBoard[end.row][end.col];
+    const playerAbilityUsed = startPiece?.color === 'white' ? abilityToUse : null;
+    let recordedAbility = false;
 
     if (targetPieceBefore?.type === 'hole' && startPiece && startPiece.type !== 'wall' && startPiece.type !== 'hole') {
       holeDeaths.push(startPiece);
     }
 
-    if (targetPieceBefore && targetPieceBefore.type !== 'wall' && targetPieceBefore.type !== 'hole' && targetPieceBefore.color !== startPiece.color) {
+    if (
+      targetPieceBefore &&
+      targetPieceBefore.type !== 'wall' &&
+      targetPieceBefore.type !== 'hole' &&
+      targetPieceBefore.color !== startPiece.color
+    ) {
       destroyedCoords.push({ row: end.row, col: end.col });
-      updatePlayerStats(targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5, targetPieceBefore);
+      updatePlayerStats(
+        targetPieceBefore.hp > 0 ? targetPieceBefore.hp : 5,
+        targetPieceBefore,
+        { abilityUsed: playerAbilityUsed }
+      );
+      recordedAbility = true;
     }
 
     for (let r = 0; r < 8; r++) {
@@ -363,10 +397,19 @@ export function Play() {
         if ((newPiece && newPiece.hp <= 0) || ((!newPiece || newPiece.type === 'hole') && !isStartingSquare)) {
           if (!destroyedCoords.some(d => d.row === r && d.col === c)) {
             destroyedCoords.push({ row: r, col: c });
-            updatePlayerStats(oldPiece.hp, oldPiece);
+            updatePlayerStats(
+              oldPiece.hp,
+              oldPiece,
+              { abilityUsed: !recordedAbility ? playerAbilityUsed : null }
+            );
+            recordedAbility = true;
           }
         }
       }
+    }
+
+    if (!recordedAbility && playerAbilityUsed) {
+      updatePlayerStats(0, null, { abilityUsed: playerAbilityUsed });
     }
 
     if (destroyedCoords.length > 0) triggerExplosions(destroyedCoords);
