@@ -57,9 +57,22 @@ function AppShell() {
           <Route path='*' element={<NotFound />} />
         </Routes>
 
+        {location.pathname === '/' && (
         <footer className="site-footer">
-          <p>Author: <strong>Sanford Reynolds</strong> | <a href="https://github.com/sreynolds42/startupApplication" target="_blank" rel="noreferrer">GitHub Repository</a></p>
+          <p>
+            Author: <strong>Sanford Reynolds</strong> |{' '}
+            <a
+              href="https://github.com/sreynolds42/startupApplication"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub Repository
+            </a>
+          </p>
         </footer>
+        )}
+
+        
 
         <NavContent />
       </div>

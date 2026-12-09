@@ -198,27 +198,47 @@ body {
   overflow-x: auto;
 }
 
-/* help.html & footer */
+/* Windows 95 floating footer */
 .site-footer {
-  background-color: #000000;
+  position: fixed;
+  bottom: 75px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: max-content;
+  max-width: 95%;
+
+  background-color: #c0c0c0;
+  color: #000000;
+
+  padding: 0.6rem 1rem;
+
+  border-top: 3px solid #ffffff;
+  border-left: 3px solid #ffffff;
+  border-right: 3px solid #808080;
+  border-bottom: 3px solid #808080;
+
+  box-shadow: 4px 4px 0 #000000;
+
   text-align: center;
-  padding: 1rem 0.75rem;
-  font-size: 0.65rem;
-  color: #00ff00;
-  border-top: 2px dashed #ff00ff;
-  margin-bottom: 70px;
-  width: 100%;
+  font-size: 0.55rem;
+
+  z-index: 99;
+}
+
+.site-footer p {
+  margin: 0;
 }
 
 .site-footer a {
-  color: #ffff00;
-  text-decoration: none;
+  color: #000080;
+  text-decoration: underline;
+  font-weight: bold;
 }
 
 .site-footer a:hover {
-  text-decoration: underline;
+  color: #ff0000;
 }
-
 /* nav bar in the bottom - mobile friendly flex */
 .bottom-banner {
   position: fixed;
