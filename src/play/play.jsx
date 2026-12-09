@@ -34,6 +34,18 @@ const DIRECTIONS = [
   [-1, -1], [-1, 1], [1, -1], [1, 1],
 ];
 
+const createHoleCell = () => ({
+  type: 'hole',
+  symbol: '',
+  color: 'hole',
+  hp: 1,
+  maxHp: 1,
+  attack: 0,
+});
+
+const isPieceCell = (cell) =>
+  Boolean(cell && cell.type !== 'wall' && cell.type !== 'hole');
+
 // this function is for the lichess API that turns the string they give into the array to update the board
 const parseFenToBoard = (fen) => {
   const newBoard = Array(8).fill(null).map(() => Array(8).fill(null));
@@ -64,7 +76,9 @@ const parseFenToBoard = (fen) => {
   return { board: newBoard, turn: activeColor === 'w' ? 'white' : 'black' };
 };
 
-// Parses an 8x8 text grid plus optional trailing flags (e.g. `f` under the board for Fog of War)
+// Parses an 8x8 text grid plus optional trailing flags under the board:
+// - `f` enables Fog of War
+// - `z <seconds>` sets the zone interval in seconds (e.g. `z 5`)
 const parseTextLevel = (textLayout) => {
   const newBoard = Array(8).fill(null).map(() => Array(8).fill(null));
   const lines = textLayout
@@ -87,14 +101,7 @@ const parseTextLevel = (textLayout) => {
           attack: 0,
         };
       } else if (char === 'O' || char === 'o') {
-        newBoard[rowIndex][colIndex] = {
-          type: 'hole',
-          symbol: '',
-          color: 'hole',
-          hp: 1,
-          maxHp: 1,
-          attack: 0,
-        };
+        newBoard[rowIndex][colIndex] = createHoleCell();
       } else if (pieceMap[char]) {
         const info = pieceMap[char];
         const stats = baseStats[info.type];
@@ -117,7 +124,61 @@ const parseTextLevel = (textLayout) => {
 
   const fogOfWar = flagTokens.includes('f');
 
-  return { board: newBoard, fogOfWar };
+  let zoneIntervalSec = null;
+  const zoneIndex = flagTokens.indexOf('z');
+  if (zoneIndex !== -1 && flagTokens[zoneIndex + 1] !== undefined) {
+    const parsedSec = parseFloat(flagTokens[zoneIndex + 1]);
+    if (!Number.isNaN(parsedSec) && parsedSec > 0) {
+      zoneIntervalSec = parsedSec;
+    }
+  }
+
+  return { board: newBoard, fogOfWar, zoneIntervalSec };
+};
+
+// Collects coordinates on ring `layer` (0 = outermost 8x8 border, 1 = inner 6x6, etc.)
+const getRingCoords = (layer) => {
+  const min = layer;
+  const max = 7 - layer;
+  if (min > max) return [];
+  if (min === max) return [{ row: min, col: min }];
+
+  const coords = [];
+  for (let c = min; c <= max; c++) coords.push({ row: min, col: c });
+  for (let r = min + 1; r <= max; r++) coords.push({ row: r, col: max });
+  for (let c = max - 1; c >= min; c--) coords.push({ row: max, col: c });
+  for (let r = max - 1; r > min; r--) coords.push({ row: r, col: min });
+  return coords;
+};
+
+// Picks one square on the outermost available ring:
+// prioritizes non-piece squares first, falling back to piece squares if needed
+const pickNextZoneSquare = (grid) => {
+  for (let layer = 0; layer <= 3; layer++) {
+    const ring = getRingCoords(layer);
+    const openCandidates = [];
+    const pieceCandidates = [];
+
+    for (const pos of ring) {
+      const cell = grid[pos.row]?.[pos.col];
+      if (!cell || cell.type !== 'hole') {
+        if (isPieceCell(cell)) {
+          pieceCandidates.push(pos);
+        } else {
+          openCandidates.push(pos);
+        }
+      }
+    }
+
+    if (openCandidates.length > 0) {
+      return openCandidates[Math.floor(Math.random() * openCandidates.length)];
+    }
+    if (pieceCandidates.length > 0) {
+      return pieceCandidates[Math.floor(Math.random() * pieceCandidates.length)];
+    }
+  }
+
+  return null;
 };
 
 const isKingAlive = (grid, color) => {
@@ -208,6 +269,9 @@ export function Play() {
   const [fogOfWarEnabled, setFogOfWarEnabled] = useState(
     Boolean(savedState?.fogOfWarEnabled)
   );
+  const [zoneIntervalSec, setZoneIntervalSec] = useState(
+    savedState?.zoneIntervalSec || null
+  );
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
 
   useEffect(() => {
@@ -229,12 +293,13 @@ export function Play() {
           puzzleData,
           currentLevel,
           fogOfWarEnabled,
+          zoneIntervalSec,
         })
       );
     } catch {
       // ignore storage errors
     }
-  }, [board, turn, activeAbility, puzzleData, currentLevel, fogOfWarEnabled, hasInitialized]);
+  }, [board, turn, activeAbility, puzzleData, currentLevel, fogOfWarEnabled, zoneIntervalSec, hasInitialized]);
 
   // Sync progress across open tabs
   useEffect(() => {
@@ -256,6 +321,7 @@ export function Play() {
         if (typeof next.fogOfWarEnabled === 'boolean') {
           setFogOfWarEnabled(next.fogOfWarEnabled);
         }
+        setZoneIntervalSec(next.zoneIntervalSec || null);
         setSelectedSquare(null);
         setHasInitialized(true);
       } catch {
@@ -347,9 +413,10 @@ export function Play() {
         throw new Error('Failed to load baseline level');
       }
       const textData = await response.text();
-      const { board: parsedBoard, fogOfWar } = parseTextLevel(textData);
+      const { board: parsedBoard, fogOfWar, zoneIntervalSec: parsedZone } = parseTextLevel(textData);
       setBoard(parsedBoard);
       setFogOfWarEnabled(fogOfWar);
+      setZoneIntervalSec(parsedZone);
       setTurn('white');
       setSelectedSquare(null);
       setActiveAbility('echo');
@@ -371,9 +438,10 @@ export function Play() {
         throw new Error(`Failed to load level ${levelId}`);
       }
       const textData = await response.text();
-      const { board: parsedBoard, fogOfWar } = parseTextLevel(textData);
+      const { board: parsedBoard, fogOfWar, zoneIntervalSec: parsedZone } = parseTextLevel(textData);
       setBoard(parsedBoard);
       setFogOfWarEnabled(fogOfWar);
+      setZoneIntervalSec(parsedZone);
       setTurn('white');
       setSelectedSquare(null);
       setActiveAbility('echo');
@@ -404,6 +472,7 @@ export function Play() {
       const { board: puzzleBoard, turn: puzzleTurn } = parseFenToBoard(puzzleData.puzzle.fen);
       setBoard(puzzleBoard);
       setFogOfWarEnabled(false);
+      setZoneIntervalSec(null);
       setTurn(puzzleTurn);
       setSelectedSquare(null);
       setActiveAbility('echo');
@@ -454,6 +523,62 @@ export function Play() {
     }, 700);
   };
 
+  const evaluateKingOutcome = async (prevGrid, nextGrid) => {
+    const hadWhiteKing = isKingAlive(prevGrid, 'white');
+    const hadBlackKing = isKingAlive(prevGrid, 'black');
+    const hasWhiteKingAfter = isKingAlive(nextGrid, 'white');
+    const hasBlackKingAfter = isKingAlive(nextGrid, 'black');
+
+    if (hadWhiteKing && !hasWhiteKingAfter) {
+      pushAndBroadcast('System', 'White king died! Resetting level...');
+      await handleResetLevel();
+    } else if (hadBlackKing && !hasBlackKingAfter) {
+      await advanceToNextLevel();
+    }
+  };
+
+  // Fortnite-style zone: every `zoneIntervalSec` seconds, turn a square on the
+  // outermost available ring into a hole (prioritizing non-piece squares, killing pieces if forced)
+  useEffect(() => {
+    if (!zoneIntervalSec || zoneIntervalSec <= 0) return;
+
+    const intervalId = setInterval(() => {
+      setBoard(prevBoard => {
+        const targetPos = pickNextZoneSquare(prevBoard);
+        if (!targetPos) return prevBoard;
+
+        const { row, col } = targetPos;
+        const existingCell = prevBoard[row][col];
+        const killedPiece = isPieceCell(existingCell) ? existingCell : null;
+
+        const nextBoard = prevBoard.map(r => r.map(c => (c ? { ...c } : null)));
+        nextBoard[row][col] = createHoleCell();
+
+        const sq = getSquareNotation(row, col);
+        if (killedPiece) {
+          triggerExplosions([{ row, col }]);
+          updatePlayerStats(killedPiece.hp > 0 ? killedPiece.hp : 5, killedPiece);
+          pushAndBroadcast('System', `Zone collapsed ${sq} — ${killedPiece.color} ${killedPiece.type} fell off the board!`);
+        } else {
+          pushAndBroadcast('System', `Zone collapsed ${sq} into a hole!`);
+        }
+
+        if (
+          selectedSquare &&
+          selectedSquare.row === row &&
+          selectedSquare.col === col
+        ) {
+          setSelectedSquare(null);
+        }
+
+        evaluateKingOutcome(prevBoard, nextBoard);
+        return nextBoard;
+      });
+    }, zoneIntervalSec * 1000);
+
+    return () => clearInterval(intervalId);
+  }, [zoneIntervalSec, selectedSquare]);
+
   // this fetches the daily puzzle from lichess
   const fetchDailyPuzzle = async () => {
     setLoading(true);
@@ -476,6 +601,7 @@ export function Play() {
 
         setBoard(puzzleBoard);
         setFogOfWarEnabled(false);
+        setZoneIntervalSec(null);
         setTurn(puzzleTurn);
         setSelectedSquare(null);
         setActiveAbility('echo');
@@ -615,21 +741,11 @@ export function Play() {
       pushAndBroadcast('System', `${deadPiece.color} ${deadPiece.type} fell off the board!`);
     });
 
-    const hadWhiteKing = isKingAlive(board, 'white');
-    const hadBlackKing = isKingAlive(board, 'black');
-    const hasWhiteKingAfter = isKingAlive(newBoard, 'white');
-    const hasBlackKingAfter = isKingAlive(newBoard, 'black');
-
     setBoard(newBoard);
     setSelectedSquare(null);
     setTurn(prev => (prev === 'white' ? 'black' : 'white'));
 
-    if (hadWhiteKing && !hasWhiteKingAfter) {
-      pushAndBroadcast('System', 'White king died! Resetting level...');
-      await handleResetLevel();
-    } else if (hadBlackKing && !hasBlackKingAfter) {
-      await advanceToNextLevel();
-    }
+    await evaluateKingOutcome(board, newBoard);
   };
 
   const visibilityGrid = fogOfWarEnabled ? computeWhiteVisibility(board) : null;
