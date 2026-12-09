@@ -62,8 +62,11 @@ export function StageSelectPanel({
   currentLevel,
   loading,
   onFetchDailyPuzzle,
+  onLoadBaselineLevel,
   onLoadLevel,
 }) {
+  const isChessActive = !puzzleData && currentLevel === '0-0';
+
   return (
     <aside className="card stage-select-panel p-2">
       <div className="window-titlebar mb-2">
@@ -78,6 +81,15 @@ export function StageSelectPanel({
         disabled={loading}
       >
         {loading ? 'Loading...' : 'Daily Puzzle'}
+      </button>
+
+      <button
+        type="button"
+        className={`btn btn-sm win95-btn w-100 mb-2 ${isChessActive ? 'is-active' : ''}`}
+        onClick={onLoadBaselineLevel}
+        disabled={loading}
+      >
+        Chess
       </button>
 
       <div className="stage-grid">

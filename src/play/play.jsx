@@ -13,7 +13,7 @@ import { BoardView } from './boardView';
 import { AbilityAndLogControls, StageSelectPanel } from './playPanels';
 
 const STORAGE_KEY = 'echoIgnitionGameState';
-const LEVELS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2'];
+const LEVELS = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3'];
 
 const getSavedState = () => {
   try {
@@ -149,13 +149,28 @@ export function Play() {
     if (broadcastMsg) pushAndBroadcast(username, broadcastMsg);
   }, [pushAndBroadcast, username]);
 
-  const loadBaselineLevel = useCallback(async () => {
+  const loadBaselineLevel = useCallback(async (withFeedback = false) => {
+    if (withFeedback) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const response = await fetch('/levels/0-0.txt');
       if (!response.ok) throw new Error('Failed to load baseline level');
-      applyLevelData(await response.text(), '0-0');
+      applyLevelData(
+        await response.text(),
+        '0-0',
+        withFeedback ? 'loaded Chess (0-0)!' : null
+      );
+      if (withFeedback) {
+        setZoneResetKey(k => k + 1);
+      }
     } catch (err) {
       setError(err.message);
+    } finally {
+      if (withFeedback) {
+        setLoading(false);
+      }
     }
   }, [applyLevelData]);
 
@@ -177,7 +192,7 @@ export function Play() {
     const handleStorageSync = (event) => {
       if (event.key !== STORAGE_KEY) return;
       if (!event.newValue) {
-        loadBaselineLevel();
+        loadBaselineLevel(false);
         return;
       }
       try {
@@ -200,7 +215,7 @@ export function Play() {
   }, [loadBaselineLevel]);
 
   useEffect(() => {
-    if (!savedState?.board) loadBaselineLevel();
+    if (!savedState?.board) loadBaselineLevel(false);
   }, [loadBaselineLevel, savedState]);
 
   const handleResetLevel = useCallback(async () => {
@@ -222,7 +237,7 @@ export function Play() {
       setZoneResetKey(k => k + 1);
       pushAndBroadcast(username, `reset Level ${currentLevel}.`);
     } else {
-      await loadBaselineLevel();
+      await loadBaselineLevel(false);
       setZoneResetKey(k => k + 1);
       pushAndBroadcast(username, 'reset the level.');
     }
@@ -469,6 +484,7 @@ export function Play() {
           currentLevel={currentLevel}
           loading={loading}
           onFetchDailyPuzzle={fetchDailyPuzzle}
+          onLoadBaselineLevel={() => loadBaselineLevel(true)}
           onLoadLevel={loadLevel}
         />
       </div>
