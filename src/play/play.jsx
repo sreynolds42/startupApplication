@@ -43,7 +43,6 @@ export function Play() {
   const [zoneIntervalSec, setZoneIntervalSec] = useState(savedState?.zoneIntervalSec || null);
   const [zoneResetKey, setZoneResetKey] = useState(0);
   const [zoneTarget, setZoneTarget] = useState(null);
-  const [lastBombSquare, setLastBombSquare] = useState(null);
   const [hasInitialized, setHasInitialized] = useState(Boolean(savedState?.board));
   const [explosions, setExplosions] = useState([]);
   const [chatMessages, setChatMessages] = useState([
@@ -184,7 +183,6 @@ export function Play() {
     setActiveAbility('echo');
     setPuzzleData(null);
     setCurrentLevel(levelId);
-    setLastBombSquare(null);
     setHasInitialized(true);
     if (broadcastMsg) pushAndBroadcast(username, broadcastMsg);
   }, [pushAndBroadcast, username]);
@@ -276,7 +274,6 @@ export function Play() {
         setTurn(puzzleTurn);
         setSelectedSquare(null);
         setActiveAbility('echo');
-        setLastBombSquare(null);
         setZoneResetKey(k => k + 1);
         pushAndBroadcast(username, `reset Daily Puzzle #${puzzleData.puzzle.id}.`);
       } else if (activeLevel && activeLevel !== '0-0') {
@@ -354,11 +351,7 @@ export function Play() {
       setSelectedSquare(null);
     }
 
-    setLastBombSquare({ row, col });
-    setTimeout(() => {
-      setLastBombSquare(prev => (prev && prev.row === row && prev.col === col ? null : prev));
-    }, 700);
-
+    // Trigger the existing explosion effect directly over the detonating bomb square
     triggerExplosions([{ row, col }]);
 
     const sq = getSquareNotation(row, col);
@@ -398,7 +391,6 @@ export function Play() {
       setTurn(puzzleTurn);
       setSelectedSquare(null);
       setActiveAbility('echo');
-      setLastBombSquare(null);
       setZoneResetKey(k => k + 1);
       setHasInitialized(true);
       pushAndBroadcast(username, `loaded Daily Puzzle #${data.puzzle.id} (Rating: ${data.puzzle.rating})!`);
@@ -571,7 +563,6 @@ export function Play() {
             zoneResetKey={zoneResetKey}
             zoneTarget={zoneTarget}
             setZoneTarget={setZoneTarget}
-            lastBombSquare={lastBombSquare}
             boardRef={boardRef}
             selectedSquareRef={selectedSquareRef}
             onZoneCollapse={handleZoneCollapse}
