@@ -112,7 +112,14 @@ export function Play() {
         existingStats.piecesDestroyed = (existingStats.piecesDestroyed || 0) + 1;
         const pieceName = pieceDestroyed.type.charAt(0).toUpperCase() + pieceDestroyed.type.slice(1);
         if (!existingStats.pieceKills) {
-          existingStats.pieceKills = { Pawn: 0, Knight: 0, Bishop: 0, Rook: 0, Queen: 0 };
+          existingStats.pieceKills = {
+            Pawn: 0,
+            Checker: 0,
+            Knight: 0,
+            Bishop: 0,
+            Rook: 0,
+            Queen: 0,
+          };
         }
         if (existingStats.pieceKills[pieceName] !== undefined) {
           existingStats.pieceKills[pieceName] += 1;

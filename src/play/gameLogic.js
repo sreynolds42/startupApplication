@@ -18,17 +18,18 @@ export function createInitialBoard() {
   const backRank = ['rook', 'knight', 'bishop', 'king', 'queen', 'bishop', 'knight', 'rook'];
 
   const baseStats = {
-    pawn:   { hp: 5, maxHp: 5, attack: 3 },
-    knight: { hp: 15, maxHp: 15, attack: 15 },
-    bishop: { hp: 10, maxHp: 10, attack: 15 },
-    rook:   { hp: 20, maxHp: 20, attack: 5 },
-    queen:  { hp: 15, maxHp: 15, attack: 20 },
-    king:   { hp: 50, maxHp: 50, attack: 20 },
+    pawn:    { hp: 5,  maxHp: 5,  attack: 3 },
+    checker: { hp: 10, maxHp: 10, attack: 8 },
+    knight:  { hp: 15, maxHp: 15, attack: 15 },
+    bishop:  { hp: 10, maxHp: 10, attack: 15 },
+    rook:    { hp: 20, maxHp: 20, attack: 5 },
+    queen:   { hp: 15, maxHp: 15, attack: 20 },
+    king:    { hp: 50, maxHp: 50, attack: 20 },
   };
 
   const pieceSymbols = {
-    white: { pawn: '♙', knight: '♘', bishop: '♗', rook: '♖', queen: '♕', king: '♔' },
-    black: { pawn: '♟', knight: '♞', bishop: '♝', rook: '♜', queen: '♛', king: '♚' },
+    white: { pawn: '♙', checker: '⛀', knight: '♘', bishop: '♗', rook: '♖', queen: '♕', king: '♔' },
+    black: { pawn: '♟', checker: '⛂', knight: '♞', bishop: '♝', rook: '♜', queen: '♛', king: '♚' },
   };
 
   const setupPiece = (row, col, type, color) => {
@@ -39,6 +40,7 @@ export function createInitialBoard() {
       hp: baseStats[type].hp,
       maxHp: baseStats[type].maxHp,
       attack: baseStats[type].attack,
+      crowned: false,
     };
   };
 
@@ -91,6 +93,25 @@ export function executeMove(board, start, end, activeAbility = null) {
   const nextAttacker = newBoard[start.row][start.col];
   const landingOnHole = target?.type === 'hole';
   let attackerPos = { row: start.row, col: start.col };
+
+  const isCheckerJump =
+    attacker.type === 'checker' &&
+    Math.abs(end.row - start.row) === 2 &&
+    Math.abs(end.col - start.col) === 2;
+
+  if (isCheckerJump) {
+    const midRow = start.row + Math.sign(end.row - start.row);
+    const midCol = start.col + Math.sign(end.col - start.col);
+    newBoard[midRow][midCol] = null;
+  }
+
+  if (
+    nextAttacker.type === 'checker' &&
+    ((nextAttacker.color === 'white' && end.row === 0) ||
+      (nextAttacker.color === 'black' && end.row === 7))
+  ) {
+    nextAttacker.crowned = true;
+  }
 
   if (target && target.type !== 'hole') {
     const nextTarget = newBoard[end.row][end.col];

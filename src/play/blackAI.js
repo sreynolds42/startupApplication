@@ -77,6 +77,14 @@ export function pickBlackAiMove(board, zoneTarget = null) {
             if (whiteKingKilled) score += 10000;
             score += whiteEliminated * 120;
             score += damageDealt * 8;
+
+            if (piece.type === 'checker') {
+              score += (tr - r) * 5;
+              if (!piece.crowned && nextBoard[tr]?.[tc]?.crowned) {
+                score += 65;
+              }
+            }
+
             if (ability === 'ignite' && (whiteEliminated > 0 || damageDealt > 0)) {
               score += 15;
             }

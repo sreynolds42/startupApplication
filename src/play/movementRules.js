@@ -2,6 +2,9 @@ const inBounds = (row, col) => row >= 0 && row < 8 && col >= 0 && col < 8;
 
 const isPassableTile = (cell) => cell === null || cell.type === 'hole';
 
+const isEnemyPiece = (cell, color) =>
+  Boolean(cell && cell.type !== 'wall' && cell.type !== 'hole' && cell.color !== color);
+
 // Checks if a path is clear horizontally, vertically, or diagonally (for Rook, Bishop, Queen)
 export function isPathClear(board, start, end) {
   if (!inBounds(start.row, start.col) || !inBounds(end.row, end.col)) {
@@ -43,6 +46,31 @@ export function isValidPieceMove(board, start, end, piece) {
   if (target && target.type === 'wall') return false;
 
   switch (piece.type) {
+    case 'checker': {
+      if (absRow !== absCol || !isPassableTile(target)) return false;
+
+      const dirRow = Math.sign(rowDiff);
+      const allowedDirs = piece.crowned
+        ? [-1, 1]
+        : piece.color === 'white'
+          ? [-1]
+          : [1];
+
+      if (!allowedDirs.includes(dirRow)) return false;
+
+      if (absRow === 1) {
+        return true;
+      }
+
+      if (absRow === 2) {
+        const midRow = start.row + dirRow;
+        const midCol = start.col + Math.sign(colDiff);
+        return isEnemyPiece(board[midRow]?.[midCol], piece.color);
+      }
+
+      return false;
+    }
+
     case 'pawn': {
       // Pawns move forward depending on color (White moves up/decreasing row, Black moves down/increasing row)
       const direction = piece.color === 'white' ? -1 : 1;

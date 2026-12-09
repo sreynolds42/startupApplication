@@ -14,22 +14,25 @@ export const BOMB_STATES = [
 ];
 
 export const baseStats = {
-  pawn:   { hp: 5, maxHp: 5, attack: 3 },
-  knight: { hp: 15, maxHp: 15, attack: 15 },
-  bishop: { hp: 10, maxHp: 10, attack: 15 },
-  rook:   { hp: 20, maxHp: 20, attack: 5 },
-  queen:  { hp: 15, maxHp: 15, attack: 20 },
-  king:   { hp: 50, maxHp: 50, attack: 20 },
+  pawn:    { hp: 5,  maxHp: 5,  attack: 3 },
+  checker: { hp: 10, maxHp: 10, attack: 8 },
+  knight:  { hp: 15, maxHp: 15, attack: 15 },
+  bishop:  { hp: 10, maxHp: 10, attack: 15 },
+  rook:    { hp: 20, maxHp: 20, attack: 5 },
+  queen:   { hp: 15, maxHp: 15, attack: 20 },
+  king:    { hp: 50, maxHp: 50, attack: 20 },
 };
 
 export const pieceMap = {
   p: { type: 'pawn', symbol: '♟', color: 'black' },
+  c: { type: 'checker', symbol: '⛂', color: 'black' },
   r: { type: 'rook', symbol: '♜', color: 'black' },
   n: { type: 'knight', symbol: '♞', color: 'black' },
   b: { type: 'bishop', symbol: '♝', color: 'black' },
   q: { type: 'queen', symbol: '♛', color: 'black' },
   k: { type: 'king', symbol: '♚', color: 'black' },
   P: { type: 'pawn', symbol: '♙', color: 'white' },
+  C: { type: 'checker', symbol: '⛀', color: 'white' },
   R: { type: 'rook', symbol: '♖', color: 'white' },
   N: { type: 'knight', symbol: '♘', color: 'white' },
   B: { type: 'bishop', symbol: '♗', color: 'white' },
@@ -79,6 +82,7 @@ export const parseFenToBoard = (fen) => {
           hp: stats.hp,
           maxHp: stats.maxHp,
           attack: stats.attack,
+          crowned: false,
         };
         colIndex++;
       }
@@ -121,6 +125,7 @@ export const parseTextLevel = (textLayout) => {
           hp: stats.hp,
           maxHp: stats.maxHp,
           attack: stats.attack,
+          crowned: false,
         };
       }
     });
