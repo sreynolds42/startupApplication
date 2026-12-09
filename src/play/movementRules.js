@@ -14,17 +14,18 @@ export function isPathClear(board, start, end) {
 
   while (currRow !== end.row || currCol !== end.col) {
     if (!inBounds(currRow, currCol) || board[currRow][currCol] !== null) {
-      return false; // Path is blocked by another piece
+      return false; // Path is blocked by another piece or wall
     }
     currRow += rowStep;
     currCol += colStep;
   }
+
   return true;
 }
 
 // Validates piece-specific movement rules
 export function isValidPieceMove(board, start, end, piece) {
-  if (!board || !start || !end || !piece) return false;
+  if (!board || !start || !end || !piece || piece.type === 'wall') return false;
   if (!inBounds(start.row, start.col) || !inBounds(end.row, end.col)) return false;
 
   const rowDiff = end.row - start.row;
@@ -35,6 +36,7 @@ export function isValidPieceMove(board, start, end, piece) {
   if (absRow === 0 && absCol === 0) return false;
 
   const target = board[end.row][end.col];
+  if (target && target.type === 'wall') return false;
 
   switch (piece.type) {
     case 'pawn': {
@@ -57,7 +59,13 @@ export function isValidPieceMove(board, start, end, piece) {
         return true;
       }
       // Diagonal capture (enemy piece only)
-      if (absCol === 1 && rowDiff === direction && target !== null && target.color !== piece.color) {
+      if (
+        absCol === 1 &&
+        rowDiff === direction &&
+        target !== null &&
+        target.type !== 'wall' &&
+        target.color !== piece.color
+      ) {
         return true;
       }
       return false;
