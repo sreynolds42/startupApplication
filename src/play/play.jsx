@@ -539,12 +539,25 @@ export function Play() {
                   const isDark = (rowIndex + colIndex) % 2 === 1;
                   const isSelected = selectedSquare?.row === rowIndex && selectedSquare?.col === colIndex;
 
+                  const holeBorders = isHole
+                    ? {
+                        borderTop: board[rowIndex - 1]?.[colIndex]?.type === 'hole' ? 'none' : undefined,
+                        borderBottom: board[rowIndex + 1]?.[colIndex]?.type === 'hole' ? 'none' : undefined,
+                        borderLeft: board[rowIndex]?.[colIndex - 1]?.type === 'hole' ? 'none' : undefined,
+                        borderRight: board[rowIndex]?.[colIndex + 1]?.type === 'hole' ? 'none' : undefined,
+                      }
+                    : {};
+
                   return (
                     <div
                       key={`${rowIndex}-${colIndex}`}
                       className={`square ${isWall ? 'wall' : isHole ? 'hole' : isDark ? 'dark' : 'light'} ${isSelected ? 'border border-warning border-3' : ''}`}
                       onClick={() => handleSquareClick(rowIndex, colIndex)}
-                      style={{ position: 'relative', cursor: isWall ? 'not-allowed' : 'pointer' }}
+                      style={{
+                        position: 'relative',
+                        cursor: isWall ? 'not-allowed' : 'pointer',
+                        ...holeBorders,
+                      }}
                     >
                       {hasPiece && (
                         <>
