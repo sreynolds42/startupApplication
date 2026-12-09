@@ -16,6 +16,21 @@ const db = client.db('startup');
 const userCollection = db.collection('user');
 const statsCollection = db.collection('stats');
 
+const DEFAULT_STATS = {
+  kingsTaken: 0,
+  totalDamage: 0,
+  piecesDestroyed: 0,
+  abilityUses: { echo: 0, ignite: 0 },
+  pieceKills: {
+    Pawn: 0,
+    Checker: 0,
+    Knight: 0,
+    Bishop: 0,
+    Rook: 0,
+    Queen: 0,
+  },
+};
+
 (async function testConnection() {
   try {
     await db.command({ ping: 1 });
@@ -40,7 +55,7 @@ apiRouter.post('/auth/create', async (req, res) => {
     res.status(409).send({ msg: 'Existing user' });
   } else {
     const user = await createUser(req.body.email, req.body.password);
-    setAuthCookie(res, user.token);
+    setAuthCookie(res, req, user.token);
     res.send({ email: user.email });
   }
 });
@@ -52,7 +67,7 @@ apiRouter.post('/auth/login', async (req, res) => {
     if (await bcrypt.compare(req.body.password, user.password)) {
       user.token = uuid.v4();
       await userCollection.updateOne({ email: user.email }, { $set: { token: user.token } });
-      setAuthCookie(res, user.token);
+      setAuthCookie(res, req, user.token);
       res.send({ email: user.email });
       return;
     }
@@ -74,37 +89,55 @@ apiRouter.delete('/auth/logout', async (req, res) => {
 const verifyAuth = async (req, res, next) => {
   const user = await findUser('token', req.cookies[authCookieName]);
   if (user) {
+    req.user = user;
     next();
   } else {
     res.status(401).send({ msg: 'Unauthorized' });
   }
 };
 
+function normalizeStatsDoc(saved) {
+  return {
+    ...DEFAULT_STATS,
+    ...(saved || {}),
+    kingsTaken:
+      typeof saved?.kingsTaken === 'number'
+        ? saved.kingsTaken
+        : (typeof saved?.wins === 'number' ? saved.wins : 0),
+    abilityUses: {
+      ...DEFAULT_STATS.abilityUses,
+      ...(saved?.abilityUses || {}),
+    },
+    pieceKills: {
+      ...DEFAULT_STATS.pieceKills,
+      ...(saved?.pieceKills || {}),
+    },
+  };
+}
+
 // Get User Stats
 apiRouter.get('/stats', verifyAuth, async (req, res) => {
-  const user = await findUser('token', req.cookies[authCookieName]);
-  let stats = await statsCollection.findOne({ email: user.email });
-  if (!stats) {
-    stats = {
-      wins: 0,
-      losses: 0,
-      totalDamage: 0,
-      piecesDestroyed: 0,
-      pieceKills: { Pawn: 0, Knight: 0, Bishop: 0, Rook: 0, Queen: 0 }
-    };
-  }
-  res.send(stats);
+  const saved = await statsCollection.findOne({ email: req.user.email });
+  res.send(normalizeStatsDoc(saved));
 });
 
 // Update User Stats
 apiRouter.post('/stats', verifyAuth, async (req, res) => {
-  const user = await findUser('token', req.cookies[authCookieName]);
+  const incoming = { ...(req.body || {}) };
+  delete incoming._id;
+  delete incoming.email;
+
   await statsCollection.updateOne(
-    { email: user.email },
-    { $set: req.body },
+    { email: req.user.email },
+    {
+      $setOnInsert: { email: req.user.email },
+      $set: incoming,
+    },
     { upsert: true }
   );
-  res.send(req.body);
+
+  const updated = await statsCollection.findOne({ email: req.user.email });
+  res.send(normalizeStatsDoc(updated));
 });
 
 // Default error handler
@@ -133,10 +166,11 @@ async function findUser(field, value) {
   return userCollection.findOne({ [field]: value });
 }
 
-function setAuthCookie(res, authToken) {
+function setAuthCookie(res, req, authToken) {
+  const isSecure = Boolean(req?.secure || req?.headers?.['x-forwarded-proto'] === 'https');
   res.cookie(authCookieName, authToken, {
     maxAge: 1000 * 60 * 60 * 24 * 365,
-    secure: true,
+    secure: isSecure,
     httpOnly: true,
     sameSite: 'strict',
   });
